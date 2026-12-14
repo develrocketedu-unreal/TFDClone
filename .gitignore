@@ -32,3 +32,8 @@ Content/Collections/
 *.tmp
 Thumbs.db
 .DS_Store
+
+# ===== Assets (UVCS) =====
+Content/
+.plastic/
+ignore.conf
