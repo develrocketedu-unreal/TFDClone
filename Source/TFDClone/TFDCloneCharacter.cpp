@@ -38,9 +38,9 @@ ATFDCloneCharacter::ATFDCloneCharacter()
 	// Create a quarter-view camera boom (fixed angle, does not follow controller or character rotation)
 	CameraBoom = CreateDefaultSubobject<USpringArmComponent>(TEXT("CameraBoom"));
 	CameraBoom->SetupAttachment(RootComponent);
-	CameraBoom->SetUsingAbsoluteRotation(true);			// 캐릭터가 회전해도 카메라 각도 고정
-	CameraBoom->SetRelativeRotation(FRotator(-55.0f, 0.0f, 0.0f));	// Pitch -45 ~ -60
-	CameraBoom->TargetArmLength = 1200.0f;				// 1000 ~ 1500
+	CameraBoom->SetUsingAbsoluteRotation(true);
+	CameraBoom->SetRelativeRotation(FRotator(-40.0f, 0.0f, 0.0f));	// Pitch -45 ~ -60
+	CameraBoom->TargetArmLength = 1000.0f;// 1000 ~ 1500
 	CameraBoom->bUsePawnControlRotation = false;
 	CameraBoom->bInheritPitch = false;
 	CameraBoom->bInheritYaw = false;
