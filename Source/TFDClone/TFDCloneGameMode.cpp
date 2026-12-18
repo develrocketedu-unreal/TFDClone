@@ -1,8 +1,7 @@
-// Copyright Epic Games, Inc. All Rights Reserved.
-
 #include "TFDCloneGameMode.h"
+#include "Player/TFDPlayerState.h"
 
 ATFDCloneGameMode::ATFDCloneGameMode()
 {
-	// stub
+	PlayerStateClass = ATFDPlayerState::StaticClass();
 }
