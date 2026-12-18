@@ -35,11 +35,17 @@ ATFDCloneCharacter::ATFDCloneCharacter()
 	GetCharacterMovement()->BrakingDecelerationWalking = 2000.f;
 	GetCharacterMovement()->BrakingDecelerationFalling = 1500.0f;
 
-	// Create a camera boom (pulls in towards the player if there is a collision)
+	// Create a quarter-view camera boom (fixed angle, does not follow controller or character rotation)
 	CameraBoom = CreateDefaultSubobject<USpringArmComponent>(TEXT("CameraBoom"));
 	CameraBoom->SetupAttachment(RootComponent);
-	CameraBoom->TargetArmLength = 400.0f;
-	CameraBoom->bUsePawnControlRotation = true;
+	CameraBoom->SetUsingAbsoluteRotation(true);			// 캐릭터가 회전해도 카메라 각도 고정
+	CameraBoom->SetRelativeRotation(FRotator(-55.0f, 0.0f, 0.0f));	// Pitch -45 ~ -60
+	CameraBoom->TargetArmLength = 1200.0f;				// 1000 ~ 1500
+	CameraBoom->bUsePawnControlRotation = false;
+	CameraBoom->bInheritPitch = false;
+	CameraBoom->bInheritYaw = false;
+	CameraBoom->bInheritRoll = false;
+	CameraBoom->bDoCollisionTest = false;				// 벽에 걸려 카메라가 당겨지지 않게
 
 	// Create a follow camera
 	FollowCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("FollowCamera"));
@@ -61,10 +67,8 @@ void ATFDCloneCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputC
 
 		// Moving
 		EnhancedInputComponent->BindAction(MoveAction, ETriggerEvent::Triggered, this, &ATFDCloneCharacter::Move);
-		EnhancedInputComponent->BindAction(MouseLookAction, ETriggerEvent::Triggered, this, &ATFDCloneCharacter::Look);
 
-		// Looking
-		EnhancedInputComponent->BindAction(LookAction, ETriggerEvent::Triggered, this, &ATFDCloneCharacter::Look);
+		// Looking: 쿼터뷰에서는 카메라 회전을 쓰지 않으므로 Look / MouseLook 바인딩 제거
 	}
 	else
 	{
@@ -94,9 +98,8 @@ void ATFDCloneCharacter::DoMove(float Right, float Forward)
 {
 	if (GetController() != nullptr)
 	{
-		// find out which way is forward
-		const FRotator Rotation = GetController()->GetControlRotation();
-		const FRotator YawRotation(0, Rotation.Yaw, 0);
+		// quarter view: move relative to the fixed camera yaw, not the control rotation
+		const FRotator YawRotation(0, CameraBoom->GetComponentRotation().Yaw, 0);
 
 		// get forward vector
 		const FVector ForwardDirection = FRotationMatrix(YawRotation).GetUnitAxis(EAxis::X);
