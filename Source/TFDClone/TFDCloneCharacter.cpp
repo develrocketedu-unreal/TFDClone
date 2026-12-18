@@ -11,6 +11,9 @@
 #include "EnhancedInputSubsystems.h"
 #include "InputActionValue.h"
 #include "TFDClone.h"
+#include "AbilitySystem/TFDAbilitySystemComponent.h"
+#include "AbilitySystem/Attributes/TFDCombatSet.h"
+#include "Player/TFDPlayerState.h"
 
 ATFDCloneCharacter::ATFDCloneCharacter()
 {
@@ -39,13 +42,13 @@ ATFDCloneCharacter::ATFDCloneCharacter()
 	CameraBoom = CreateDefaultSubobject<USpringArmComponent>(TEXT("CameraBoom"));
 	CameraBoom->SetupAttachment(RootComponent);
 	CameraBoom->SetUsingAbsoluteRotation(true);
-	CameraBoom->SetRelativeRotation(FRotator(-40.0f, 0.0f, 0.0f));	// Pitch -45 ~ -60
+	CameraBoom->SetRelativeRotation(FRotator(-40.0f, 0.0f, 0.0f));// Pitch -45 ~ -60
 	CameraBoom->TargetArmLength = 1000.0f;// 1000 ~ 1500
 	CameraBoom->bUsePawnControlRotation = false;
 	CameraBoom->bInheritPitch = false;
 	CameraBoom->bInheritYaw = false;
 	CameraBoom->bInheritRoll = false;
-	CameraBoom->bDoCollisionTest = false;				// 벽에 걸려 카메라가 당겨지지 않게
+	CameraBoom->bDoCollisionTest = false;
 
 	// Create a follow camera
 	FollowCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("FollowCamera"));
@@ -133,4 +136,60 @@ void ATFDCloneCharacter::DoJumpEnd()
 {
 	// signal the character to stop jumping
 	StopJumping();
+}
+
+void ATFDCloneCharacter::PossessedBy(AController* NewController)
+{
+	Super::PossessedBy(NewController);
+
+	// 서버: 컨트롤러가 빙의한 시점에 PlayerState가 확정된다
+	InitAbilitySystem();
+}
+
+void ATFDCloneCharacter::OnRep_PlayerState()
+{
+	Super::OnRep_PlayerState();
+
+	// 클라이언트: PlayerState가 리플리케이션으로 도착한 시점
+	InitAbilitySystem();
+}
+
+void ATFDCloneCharacter::InitAbilitySystem()
+{
+	ATFDPlayerState* TFDPlayerState = GetPlayerState<ATFDPlayerState>();
+	if (!TFDPlayerState)
+	{
+		return;
+	}
+
+	UTFDAbilitySystemComponent* ASC = TFDPlayerState->GetTFDAbilitySystemComponent();
+	if (!ASC)
+	{
+		return;
+	}
+
+	// Owner = PlayerState(데이터 보관), Avatar = 이 캐릭터(실제 몸)
+	ASC->InitAbilityActorInfo(TFDPlayerState, this);
+
+	// 이전 몸에 걸려 있던 바인딩 정리 (리스폰·재초기화 대비)
+	if (AbilitySystemComponent && MoveSpeedChangedHandle.IsValid())
+	{
+		AbilitySystemComponent->GetGameplayAttributeValueChangeDelegate(UTFDCombatSet::GetMoveSpeedAttribute()).Remove(MoveSpeedChangedHandle);
+	}
+	AbilitySystemComponent = ASC;
+
+	// MoveSpeed 속성 → CharacterMovement 최대 속도
+	MoveSpeedChangedHandle = ASC->GetGameplayAttributeValueChangeDelegate(UTFDCombatSet::GetMoveSpeedAttribute())
+		.AddUObject(this, &ATFDCloneCharacter::OnMoveSpeedChanged);
+	GetCharacterMovement()->MaxWalkSpeed = ASC->GetNumericAttribute(UTFDCombatSet::GetMoveSpeedAttribute());
+}
+
+void ATFDCloneCharacter::OnMoveSpeedChanged(const FOnAttributeChangeData& Data)
+{
+	GetCharacterMovement()->MaxWalkSpeed = Data.NewValue;
+}
+
+UAbilitySystemComponent* ATFDCloneCharacter::GetAbilitySystemComponent() const
+{
+	return AbilitySystemComponent;
 }
