@@ -22,7 +22,7 @@ namespace TFDGameplayTags
 	TFDCLONE_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Input_Ability_Skill1); // E
 	TFDCLONE_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Input_Ability_Skill2); // R
 	TFDCLONE_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Input_Ability_Skill3); // T
-	TFDCLONE_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Input_AutoAttack); // Q 자동 공격 토글 (Ability 아님)
+	TFDCLONE_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Input_AutoAttack); // Q (조준+발사)(Ability 아님)
 
 	/*
 	포지션
