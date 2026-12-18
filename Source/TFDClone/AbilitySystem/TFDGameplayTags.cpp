@@ -9,7 +9,6 @@ namespace TFDGameplayTags
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Input_Ability_Skill1, "Input.Ability.Skill1", "스킬 1 (E)");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Input_Ability_Skill2, "Input.Ability.Skill2", "스킬 2 (R)");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Input_Ability_Skill3, "Input.Ability.Skill3", "스킬 3 (T)");
-	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Input_Ability_Ultimate, "Input.Ability.Ultimate", "궁극기 (Space)");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Input_AutoAim, "Input.AutoAim", "자동조준 토글 (Q)");
 
 	/*

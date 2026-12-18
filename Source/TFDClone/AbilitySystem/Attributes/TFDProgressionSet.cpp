@@ -6,7 +6,7 @@
 UTFDProgressionSet::UTFDProgressionSet()
 {
 	InitLevel(1.f);
-	InitMaxLevel(30.f);
+	InitMaxLevel(20.f);
 	InitExp(0.f);
 	InitExpToNextLevel(10.f);
 	InitIncomingExp(0.f);
