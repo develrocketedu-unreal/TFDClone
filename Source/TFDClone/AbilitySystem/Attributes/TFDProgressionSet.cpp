@@ -6,7 +6,6 @@
 UTFDProgressionSet::UTFDProgressionSet()
 {
 	InitLevel(1.f);
-	InitMaxLevel(20.f);
 	InitExp(0.f);
 	InitExpToNextLevel(10.f);
 	InitIncomingExp(0.f);
@@ -17,7 +16,6 @@ void UTFDProgressionSet::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& O
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 
 	DOREPLIFETIME_CONDITION_NOTIFY(UTFDProgressionSet, Level, COND_None, REPNOTIFY_Always);
-	DOREPLIFETIME_CONDITION_NOTIFY(UTFDProgressionSet, MaxLevel, COND_None, REPNOTIFY_Always);
 	DOREPLIFETIME_CONDITION_NOTIFY(UTFDProgressionSet, Exp, COND_None, REPNOTIFY_Always);
 	DOREPLIFETIME_CONDITION_NOTIFY(UTFDProgressionSet, ExpToNextLevel, COND_None, REPNOTIFY_Always);
 }
@@ -35,7 +33,7 @@ void UTFDProgressionSet::PostGameplayEffectExecute(const FGameplayEffectModCallb
 	const float Gained = GetIncomingExp();
 	SetIncomingExp(0.f);
 
-	if (Gained <= 0.f || GetLevel() >= GetMaxLevel())
+	if (Gained <= 0.f)
 	{
 		return;
 	}
@@ -44,7 +42,7 @@ void UTFDProgressionSet::PostGameplayEffectExecute(const FGameplayEffectModCallb
 	float NewLevel = GetLevel();
 	float NeedExp = GetExpToNextLevel();
 
-	while (NewExp >= NeedExp && NewLevel < GetMaxLevel())
+	while (NewExp >= NeedExp)
 	{
 		NewExp -= NeedExp;
 		NewLevel += 1.f;
@@ -55,10 +53,9 @@ void UTFDProgressionSet::PostGameplayEffectExecute(const FGameplayEffectModCallb
 		OnLevelUp.Broadcast(static_cast<int32>(NewLevel));
 	}
 
-	SetExp(NewLevel >= GetMaxLevel() ? 0.f : NewExp);
+	SetExp(NewExp);
 }
 
 void UTFDProgressionSet::OnRep_Level(const FGameplayAttributeData& OldValue)			{ GAMEPLAYATTRIBUTE_REPNOTIFY(UTFDProgressionSet, Level, OldValue); }
-void UTFDProgressionSet::OnRep_MaxLevel(const FGameplayAttributeData& OldValue)			{ GAMEPLAYATTRIBUTE_REPNOTIFY(UTFDProgressionSet, MaxLevel, OldValue); }
 void UTFDProgressionSet::OnRep_Exp(const FGameplayAttributeData& OldValue)				{ GAMEPLAYATTRIBUTE_REPNOTIFY(UTFDProgressionSet, Exp, OldValue); }
 void UTFDProgressionSet::OnRep_ExpToNextLevel(const FGameplayAttributeData& OldValue)	{ GAMEPLAYATTRIBUTE_REPNOTIFY(UTFDProgressionSet, ExpToNextLevel, OldValue); }

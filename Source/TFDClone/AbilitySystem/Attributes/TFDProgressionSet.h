@@ -3,6 +3,7 @@
 /*
 규칙
 - 판이 끝나면 초기화
+- 캐릭터 레벨 상한 없음. 스킬 상한(서브레벨 5)은 레벨업 선택 시스템에서 처리
 */
 
 #pragma once
@@ -23,7 +24,6 @@ public:
 	UTFDProgressionSet();
 
 	ATTRIBUTE_ACCESSORS_BASIC(UTFDProgressionSet, Level);
-	ATTRIBUTE_ACCESSORS_BASIC(UTFDProgressionSet, MaxLevel);
 	ATTRIBUTE_ACCESSORS_BASIC(UTFDProgressionSet, Exp);
 	ATTRIBUTE_ACCESSORS_BASIC(UTFDProgressionSet, ExpToNextLevel);
 	ATTRIBUTE_ACCESSORS_BASIC(UTFDProgressionSet, IncomingExp);
@@ -39,9 +39,6 @@ protected:
 	UPROPERTY(BlueprintReadOnly, Category="Progression", ReplicatedUsing=OnRep_Level)
 	FGameplayAttributeData Level;
 
-	UPROPERTY(BlueprintReadOnly, Category="Progression", ReplicatedUsing=OnRep_MaxLevel)
-	FGameplayAttributeData MaxLevel;
-
 	UPROPERTY(BlueprintReadOnly, Category="Progression", ReplicatedUsing=OnRep_Exp)
 	FGameplayAttributeData Exp;
 
@@ -52,7 +49,6 @@ protected:
 	FGameplayAttributeData IncomingExp;
 
 	UFUNCTION() void OnRep_Level(const FGameplayAttributeData& OldValue);
-	UFUNCTION() void OnRep_MaxLevel(const FGameplayAttributeData& OldValue);
 	UFUNCTION() void OnRep_Exp(const FGameplayAttributeData& OldValue);
 	UFUNCTION() void OnRep_ExpToNextLevel(const FGameplayAttributeData& OldValue);
 };
