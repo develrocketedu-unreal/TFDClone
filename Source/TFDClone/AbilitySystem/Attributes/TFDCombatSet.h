@@ -3,7 +3,7 @@
 /*
 규칙
 - 값은 직접 Set 하지 말고 GameplayEffect로 바꿈
-- 데미지는 IncomingDamage(메타 속성)에 넣으면 여기서 방어력 → 실드 → 체력 순으로 처리
+- 자동처리 : 방어력 → 실드 → 체력 순으로 차감
 */
 
 #pragma once
