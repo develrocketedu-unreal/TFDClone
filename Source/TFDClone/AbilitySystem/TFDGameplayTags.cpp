@@ -37,4 +37,5 @@ namespace TFDGameplayTags
     SetByCaller
     */
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(SetByCaller_Damage, "SetByCaller.Damage", "데미지 수치");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(SetByCaller_Exp, "SetByCaller.Exp", "경험치 수치");
 }

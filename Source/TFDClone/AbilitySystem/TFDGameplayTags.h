@@ -50,4 +50,5 @@ namespace TFDGameplayTags
 	 SetByCaller
 	*/
 	TFDCLONE_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(SetByCaller_Damage);
+	TFDCLONE_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(SetByCaller_Exp);
 }
