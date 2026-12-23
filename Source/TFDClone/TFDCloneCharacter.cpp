@@ -15,6 +15,10 @@
 #include "AbilitySystem/Attributes/TFDCombatSet.h"
 #include "Player/TFDPlayerState.h"
 
+#include "AbilitySystem/Attributes/TFDProgressionSet.h"
+#include "AbilitySystem/Effects/TFDExpEffect.h"
+#include "AbilitySystem/TFDGameplayTags.h"
+
 ATFDCloneCharacter::ATFDCloneCharacter()
 {
 	// Set size for collision capsule
@@ -193,3 +197,34 @@ UAbilitySystemComponent* ATFDCloneCharacter::GetAbilitySystemComponent() const
 {
 	return AbilitySystemComponent;
 }
+
+void ATFDCloneCharacter::TestExp25()
+{
+	if (!AbilitySystemComponent)
+	{
+		return;
+	}
+
+	/*
+	POP
+	*/
+	FGameplayEffectSpecHandle Spec = AbilitySystemComponent->MakeOutgoingSpec(
+		UTFDExpEffect::StaticClass(), 1.f, AbilitySystemComponent->MakeEffectContext());
+	if (Spec.IsValid())
+	{
+		/*
+		UPDATE
+		*/
+		Spec.Data->SetSetByCallerMagnitude(TFDGameplayTags::SetByCaller_Exp, 25.f);
+		/*
+		SEND
+		*/
+		AbilitySystemComponent->ApplyGameplayEffectSpecToSelf(*Spec.Data);
+	}
+
+	UE_LOG(LogTemp, Warning, TEXT("레벨 %.0f, 경험치 %.0f / %.0f"),
+		AbilitySystemComponent->GetNumericAttribute(UTFDProgressionSet::GetLevelAttribute()),
+		AbilitySystemComponent->GetNumericAttribute(UTFDProgressionSet::GetExpAttribute()),
+		AbilitySystemComponent->GetNumericAttribute(UTFDProgressionSet::GetExpToNextLevelAttribute()));
+}
+

@@ -41,18 +41,18 @@ void ATFDEnemyBase::TestHit30()
 	}
 	
 	/*
-	송장 pop
+	POP
 	*/
 	FGameplayEffectSpecHandle Spec = AbilitySystemComponent->MakeOutgoingSpec(
 		UTFDDamageEffect::StaticClass(), 1.f, AbilitySystemComponent->MakeEffectContext());
 	if (Spec.IsValid())
 	{
 		/*
-		빈칸입력
+		UPDATE
 		*/
 		Spec.Data->SetSetByCallerMagnitude(TFDGameplayTags::SetByCaller_Damage, 30.f);
 		/*
-        발송
+		SEND
         */
 		FActiveGameplayEffectHandle ActiveGEHandle = AbilitySystemComponent->ApplyGameplayEffectSpecToSelf(*Spec.Data);
 	}

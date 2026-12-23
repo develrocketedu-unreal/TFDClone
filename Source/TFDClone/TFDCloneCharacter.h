@@ -70,6 +70,12 @@ protected:
 	virtual void PossessedBy(AController* NewController) override;
 	virtual void OnRep_PlayerState() override;
 
+	/*
+	Test
+	*/
+	UFUNCTION(CallInEditor, Category="TFD")
+	void TestExp25();
+
 	void InitAbilitySystem();
 	void OnMoveSpeedChanged(const FOnAttributeChangeData& Data);
 
