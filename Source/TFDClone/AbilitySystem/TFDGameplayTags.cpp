@@ -32,4 +32,9 @@ namespace TFDGameplayTags
 	쿨다운
 	*/
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Cooldown, "Cooldown", "쿨다운 루트 (캐릭터별로 Cooldown.Bunny.Snipe 식으로 확장)");
+	
+	/*
+    SetByCaller
+    */
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(SetByCaller_Damage, "SetByCaller.Damage", "데미지 수치");
 }

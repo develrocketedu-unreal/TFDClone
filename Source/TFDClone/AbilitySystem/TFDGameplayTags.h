@@ -45,4 +45,9 @@ namespace TFDGameplayTags
 	쿨타임
 	*/
 	TFDCLONE_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(Cooldown);
+	
+	/*
+	 SetByCaller
+	*/
+	TFDCLONE_API UE_DECLARE_GAMEPLAY_TAG_EXTERN(SetByCaller_Damage);
 }
