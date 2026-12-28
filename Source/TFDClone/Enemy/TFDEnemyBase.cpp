@@ -8,6 +8,7 @@
 #include "Enemy/TFDEnemyAIController.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "TFDClone.h"
+#include "Components/SkeletalMeshComponent.h"
 
 ATFDEnemyBase::ATFDEnemyBase()
 {
@@ -31,6 +32,13 @@ ATFDEnemyBase::ATFDEnemyBase()
 	bUseControllerRotationYaw = false;
 	GetCharacterMovement()->bOrientRotationToMovement = true;
 	GetCharacterMovement()->RotationRate = FRotator(0.f, 540.f, 0.f);
+	
+	/*
+	천 시뮬레이션 제거 및 애니메이션 갱신 최적화
+	*/
+	GetMesh()->bDisableClothSimulation = true;
+	GetMesh()->bEnableUpdateRateOptimizations = true;
+	GetMesh()->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::OnlyTickMontagesWhenNotRendered;
 }
 
 void ATFDEnemyBase::BeginPlay()
