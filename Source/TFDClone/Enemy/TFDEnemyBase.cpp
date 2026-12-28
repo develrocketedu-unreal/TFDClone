@@ -9,6 +9,10 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "TFDClone.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "AbilitySystemGlobals.h"
+#include "Animation/AnimMontage.h"
+#include "Engine/World.h"
+#include "TimerManager.h"
 
 ATFDEnemyBase::ATFDEnemyBase()
 {
@@ -74,6 +78,9 @@ void ATFDEnemyBase::HandleOutOfHealth(AActor* Killer, float DamageAmount)
 	UE_LOG(LogTemp, Warning, TEXT("적 사망"));
 	OnEnemyDied.Broadcast(this, Killer);
 	
+	GetWorldTimerManager().ClearTimer(AttackHitTimer);
+	StopAnimMontage();
+	
 	/*
 	추적 중지
 	*/
@@ -119,4 +126,70 @@ UAbilitySystemComponent* ATFDEnemyBase::GetAbilitySystemComponent() const
 void ATFDEnemyBase::OnMoveSpeedChanged(const FOnAttributeChangeData& Data)
 {
 	GetCharacterMovement()->MaxWalkSpeed = Data.NewValue;
+}
+
+bool ATFDEnemyBase::IsAttacking() const
+{
+	return GetWorld()->GetTimeSeconds() < AttackEndTime;
+}
+
+void ATFDEnemyBase::TryAttack(APawn* Target)
+{
+	const double Now = GetWorld()->GetTimeSeconds();
+	if (!HasAuthority() || !Target || Now < NextAttackTime)
+	{
+		return;
+	}
+	
+	const FVector ToTarget = Target->GetActorLocation() - GetActorLocation();
+	SetActorRotation(FRotator(0.f, ToTarget.Rotation().Yaw, 0.f));
+	
+	const float Duration = AttackMontage ? PlayAnimMontage(AttackMontage) : 0.f;
+	AttackEndTime = Now + FMath::Max(Duration, AttackHitDelay);
+	NextAttackTime = Now + FMath::Max(Duration, AttackCooldown);
+	
+	AttackTarget = Target;
+	GetWorldTimerManager().SetTimer(
+	AttackHitTimer,
+	this,
+	&ATFDEnemyBase::ApplyAttackDamage,
+	AttackHitDelay,
+	false
+	);
+}
+
+void ATFDEnemyBase::ApplyAttackDamage()
+{
+	APawn* Target = AttackTarget.Get();
+	if (!Target)
+	{
+		return;
+	}
+	
+	/*
+	공격중 빗나감
+	*/
+	const float Dist = FVector::Dist2D(GetActorLocation(), Target->GetActorLocation());
+	if (Dist > AttackRange + 50.f)
+	{
+		return;
+	}
+	
+	UAbilitySystemComponent* TargetASC = UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(Target);
+	if (!TargetASC)
+	{
+		return;
+	}
+	FGameplayEffectSpecHandle Spec = AbilitySystemComponent->MakeOutgoingSpec(
+		UTFDDamageEffect::StaticClass(), 1.f, AbilitySystemComponent->MakeEffectContext());
+	
+	if (Spec.IsValid())
+	{
+		Spec.Data->SetSetByCallerMagnitude(
+			TFDGameplayTags::SetByCaller_Damage, CombatSet->GetAttackPower());
+		AbilitySystemComponent->ApplyGameplayEffectSpecToTarget(*Spec.Data, TargetASC);
+	}
+	
+	UE_LOG(LogTemp, Warning, TEXT("플레이어 체력: %.0f"),
+		TargetASC->GetNumericAttribute(UTFDCombatSet::GetHealthAttribute()));
 }

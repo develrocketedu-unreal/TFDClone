@@ -24,6 +24,16 @@ public:
 	
 	virtual UAbilitySystemComponent* GetAbilitySystemComponent() const override;
 	
+	/*
+	Attack
+	*/
+	void TryAttack(APawn* Target);
+	bool IsAttacking() const;
+	float GetAttackRange() const
+	{
+		return AttackRange;
+	}
+	
 	UPROPERTY(BlueprintAssignable, Category="TFD")
 	FTFDEnemyDied OnEnemyDied;
 	
@@ -32,10 +42,7 @@ protected:
 	void HandleOutOfHealth(AActor* Killer, float DamageAmount);
 	
 	void OnMoveSpeedChanged(const FOnAttributeChangeData& Data);
-	
-	/*
-	BP에서 적 종류별로 변경가능
-	*/
+
 	UPROPERTY(EditDefaultsOnly, Category="TFD")
 	float BaseMoveSpeed = 350.f;
 	
@@ -52,4 +59,26 @@ protected:
 	TObjectPtr<UTFDCombatSet> CombatSet;
 	
 	// TArray<FActiveGameplayEffectHandle> RemoveEffectHandles;
+	
+	/*
+	Attack
+	*/
+	void ApplyAttackDamage();
+
+	UPROPERTY(EditDefaultsOnly, Category="TFD|Attack")
+	TObjectPtr<UAnimMontage> AttackMontage;
+
+	UPROPERTY(EditDefaultsOnly, Category="TFD|Attack")
+	float AttackRange = 180.f;
+
+	UPROPERTY(EditDefaultsOnly, Category="TFD|Attack")
+	float AttackHitDelay = 0.5f;
+
+	UPROPERTY(EditDefaultsOnly, Category="TFD|Attack")
+	float AttackCooldown = 2.f;
+
+	TWeakObjectPtr<APawn> AttackTarget;
+	FTimerHandle AttackHitTimer;
+	double AttackEndTime = 0.0;
+	double NextAttackTime = 0.0;
 };
