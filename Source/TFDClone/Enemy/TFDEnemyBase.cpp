@@ -97,6 +97,11 @@ void ATFDEnemyBase::TestHit30()
 		return;
 	}
 	
+	GetWorldTimerManager().SetTimerForNextTick(this, &ATFDEnemyBase::ApplyTestHit30);
+}
+
+void ATFDEnemyBase::ApplyTestHit30()
+{
 	/*
 	POP
 	*/

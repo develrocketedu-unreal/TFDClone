@@ -51,6 +51,7 @@ protected:
 	*/
 	UFUNCTION(CallInEditor, Category="TFD")
 	void TestHit30();
+	void ApplyTestHit30();
 
 	UPROPERTY(VisibleAnywhere, Category="TFD")
 	TObjectPtr<UTFDAbilitySystemComponent> AbilitySystemComponent;
