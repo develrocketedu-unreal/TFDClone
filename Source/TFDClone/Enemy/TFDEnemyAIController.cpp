@@ -7,6 +7,7 @@
 #include "GameFramework/PlayerController.h"
 #include "Navigation/PathFollowingComponent.h"
 #include "TimerManager.h"
+#include "Enemy/TFDEnemyBase.h"
 
 void ATFDEnemyAIController::OnPossess(APawn* InPawn)
 {
@@ -36,6 +37,19 @@ void ATFDEnemyAIController::UpdateChase()
 	}
 	
 	const float Dist = FVector::Dist2D(GetPawn()->GetActorLocation(), Target->GetActorLocation());
+	
+	ATFDEnemyBase* Enemy = Cast<ATFDEnemyBase>(GetPawn());
+	if (Enemy && Enemy->IsAttacking())
+	{
+		return;
+	}
+	if (Enemy && Dist <= En                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          emy->GetAttackRange())
+	{
+		StopMovement();
+		Enemy->TryAttack(Target);
+		return;
+	}
+	
 	if (Dist > SpreadStartDistance)
 	{
 		/*
