@@ -24,6 +24,13 @@ ATFDEnemyBase::ATFDEnemyBase()
 	
 	GetCapsuleComponent()->SetCollisionObjectType(ECC_Enemy);
 	GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Pawn, ECR_Overlap);
+	
+	/*
+	Soft rotation
+	*/
+	bUseControllerRotationYaw = false;
+	GetCharacterMovement()->bOrientRotationToMovement = true;
+	GetCharacterMovement()->RotationRate = FRotator(0.f, 540.f, 0.f);
 }
 
 void ATFDEnemyBase::BeginPlay()
