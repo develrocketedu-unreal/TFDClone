@@ -94,7 +94,7 @@ protected:
 	/*
 	NetMulticast
 	*/
-	UFUNCTION(NetMulticast, Reliable)
+	UFUNCTION(NetMulticast, Unreliable)
 	void MulticastPlayAttack();
 	
 	UFUNCTION(NetMulticast, Reliable)
