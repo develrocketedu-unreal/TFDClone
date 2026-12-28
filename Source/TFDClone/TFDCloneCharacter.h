@@ -7,12 +7,14 @@
 #include "Logging/LogMacros.h"
 #include "AbilitySystemInterface.h"
 #include "GameplayTagContainer.h"
+#include "Engine/TimerHandle.h"
 #include "TFDCloneCharacter.generated.h"
 
 class USpringArmComponent;
 class UCameraComponent;
 class UInputAction;
 class UTFDAbilitySystemComponent;
+class ATFDEnemyBase;
 struct FInputActionValue;
 struct FOnAttributeChangeData;
 
@@ -60,6 +62,12 @@ protected:
 	TObjectPtr<UInputAction> PrimaryAttackAction;
 	
 	/*
+	자동조준 입력
+	*/
+	UPROPERTY(EditDefaultsOnly, Category="Input")
+	TObjectPtr<UInputAction> AutoAimAction;
+	
+	/*
 	스킬 입력
 	*/
 	UPROPERTY(EditDefaultsOnly, Category="Input|Skills")
@@ -88,6 +96,8 @@ protected:
 	*/
 	virtual void PossessedBy(AController* NewController) override;
 	virtual void OnRep_PlayerState() override;
+	
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 	/*
 	Test
@@ -108,6 +118,51 @@ private:
 	TObjectPtr<UTFDAbilitySystemComponent> AbilitySystemComponent;
 
 	FDelegateHandle MoveSpeedChangedHandle;
+	
+	/*
+	자동조준 타이머
+	*/
+	FTimerHandle AutoAimTimer;
+
+	/*
+	현재 자동조준 대상
+	*/
+	TWeakObjectPtr<ATFDEnemyBase> AutoAimTarget;
+
+	/*
+	좌클릭 유지 여부
+	*/
+	bool bPrimaryHeld = false;
+
+	/*
+	자동조준 토글
+	*/
+	void ToggleAutoAim();
+
+	/*
+	자동조준 종료
+	*/
+	void StopAutoAim();
+
+	/*
+	자동조준 갱신
+	*/
+	void RefreshAutoAim();
+
+	/*
+	캐릭터 회전 방식 설정
+	*/
+	void UpdateAimRotationMode();
+
+	/*
+	가장 가까운 적 탐색
+	*/
+	ATFDEnemyBase* FindNearestEnemy() const;
+
+	/*
+	기본 공격 및 자동조준 공통 충돌 검사
+	*/
+	bool TracePrimary(FHitResult& Hit,const FVector& Start, const FVector& End) const;
 
 protected:
 
