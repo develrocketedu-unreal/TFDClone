@@ -38,6 +38,14 @@ public:
 	*/
 	ATTRIBUTE_ACCESSORS_BASIC(UTFDCombatSet, AttackPower);
 	/*
+	기본 공격 사거리
+	*/
+	ATTRIBUTE_ACCESSORS_BASIC(UTFDCombatSet, AttackRange);
+	/*
+	기본 공격 속도
+	*/
+	ATTRIBUTE_ACCESSORS_BASIC(UTFDCombatSet, AttackSpeed);
+	/*
 	방어력
 	*/
 	ATTRIBUTE_ACCESSORS_BASIC(UTFDCombatSet, Defense);
@@ -72,6 +80,12 @@ protected:
 	UPROPERTY(BlueprintReadOnly, Category="Combat", ReplicatedUsing=OnRep_AttackPower)
 	FGameplayAttributeData AttackPower;
 	
+	UPROPERTY(BlueprintReadOnly, Category="Combat", ReplicatedUsing=OnRep_AttackRange)
+	FGameplayAttributeData AttackRange;
+	
+	UPROPERTY(BlueprintReadOnly, Category="Combat", ReplicatedUsing=OnRep_AttackSpeed)
+	FGameplayAttributeData AttackSpeed;
+	
 	UPROPERTY(BlueprintReadOnly, Category="Combat", ReplicatedUsing=OnRep_Defense)
 	FGameplayAttributeData Defense;
 	
@@ -86,6 +100,8 @@ protected:
 	UFUNCTION() void OnRep_Shield(const FGameplayAttributeData& OldValue);
 	UFUNCTION() void OnRep_MaxShield(const FGameplayAttributeData& OldValue);
 	UFUNCTION() void OnRep_AttackPower(const FGameplayAttributeData& OldValue);
+	UFUNCTION() void OnRep_AttackRange(const FGameplayAttributeData& OldValue);
+	UFUNCTION() void OnRep_AttackSpeed(const FGameplayAttributeData& OldValue);
 	UFUNCTION() void OnRep_Defense(const FGameplayAttributeData& OldValue);
 	UFUNCTION() void OnRep_MoveSpeed(const FGameplayAttributeData& OldValue);
 
