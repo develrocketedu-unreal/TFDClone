@@ -23,6 +23,7 @@
 #include "AbilitySystem/TFDAbilitySystemComponent.h"
 #include "AbilitySystem/Attributes/TFDCombatSet.h"
 #include "Player/TFDPlayerState.h"
+#include "Progression/TFDProgressionComponent.h"
 
 #include "DrawDebugHelpers.h"
 
@@ -262,22 +263,14 @@ void ATFDCloneCharacter::TestExp25()
 	{
 		return;
 	}
-
-	/*
-	POP
-	*/
-	FGameplayEffectSpecHandle Spec = AbilitySystemComponent->MakeOutgoingSpec(
-		UTFDExpEffect::StaticClass(), 1.f, AbilitySystemComponent->MakeEffectContext());
-	if (Spec.IsValid())
+	
+	// 성장 컴포넌트를 통한 경험치 지급
+	if (ATFDPlayerState* PS = GetPlayerState<ATFDPlayerState>())
 	{
-		/*
-		UPDATE
-		*/
-		Spec.Data->SetSetByCallerMagnitude(TFDGameplayTags::SetByCaller_Exp, 25.f);
-		/*
-		SEND
-		*/
-		AbilitySystemComponent->ApplyGameplayEffectSpecToSelf(*Spec.Data);
+		if (UTFDProgressionComponent* Progression = PS->GetProgressionComponent())
+		{
+			Progression->GrantExp(25.f);
+		}
 	}
 
 	UE_LOG(LogTemp, Warning, TEXT("레벨 %.0f, 경험치 %.0f / %.0f"),
