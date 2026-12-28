@@ -51,6 +51,7 @@ protected:
 	*/
 	UFUNCTION(CallInEditor, Category="TFD")
 	void TestHit30();
+	void ApplyTestHit30();
 
 	UPROPERTY(VisibleAnywhere, Category="TFD")
 	TObjectPtr<UTFDAbilitySystemComponent> AbilitySystemComponent;
@@ -90,4 +91,13 @@ protected:
 
 	UPROPERTY(EditDefaultsOnly, Category="TFD|Death")
 	float CorpseTime = 1.f;
+	
+	/*
+	NetMulticast
+	*/
+	UFUNCTION(NetMulticast, Unreliable)
+	void MulticastPlayAttack();
+	
+	UFUNCTION(NetMulticast, Reliable)
+	void MulticastPlayDeath();
 };
