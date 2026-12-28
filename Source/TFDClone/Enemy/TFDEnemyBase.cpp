@@ -79,17 +79,14 @@ void ATFDEnemyBase::HandleOutOfHealth(AActor* Killer, float DamageAmount)
 	OnEnemyDied.Broadcast(this, Killer);
 	
 	GetWorldTimerManager().ClearTimer(AttackHitTimer);
-	StopAnimMontage();
 	
 	/*
 	추적 중지
 	*/
 	DetachFromControllerPendingDestroy();
-	GetCharacterMovement()->StopMovementImmediately();
-	GetCharacterMovement()->DisableMovement();
-	SetActorEnableCollision(false);
+	MulticastPlayDeath();
 	
-	const float Duration = DeathMontage ? PlayAnimMontage(DeathMontage) : 0.f;
+	const float Duration = DeathMontage ? DeathMontage->GetPlayLength() : 0.f;
 	SetLifeSpan(Duration + CorpseTime);
 }
 
@@ -145,7 +142,8 @@ void ATFDEnemyBase::TryAttack(APawn* Target)
 	const FVector ToTarget = Target->GetActorLocation() - GetActorLocation();
 	SetActorRotation(FRotator(0.f, ToTarget.Rotation().Yaw, 0.f));
 	
-	const float Duration = AttackMontage ? PlayAnimMontage(AttackMontage) : 0.f;
+	const float Duration = AttackMontage ? AttackMontage->GetPlayLength() : 0.f;
+	MulticastPlayAttack();
 	AttackEndTime = Now + FMath::Max(Duration, AttackHitDelay);
 	NextAttackTime = Now + FMath::Max(Duration, AttackCooldown);
 	
@@ -193,4 +191,25 @@ void ATFDEnemyBase::ApplyAttackDamage()
 	
 	UE_LOG(LogTemp, Warning, TEXT("플레이어 체력: %.0f"),
 		TargetASC->GetNumericAttribute(UTFDCombatSet::GetHealthAttribute()));
+}
+
+void ATFDEnemyBase::MulticastPlayAttack_Implementation()
+{
+	if (AttackMontage)
+	{
+		PlayAnimMontage(AttackMontage);
+	}
+}
+
+void ATFDEnemyBase::MulticastPlayDeath_Implementation()
+{
+	StopAnimMontage();
+	GetCharacterMovement()->StopMovementImmediately();
+	GetCharacterMovement()->DisableMovement();
+	SetActorEnableCollision(false);
+	
+	if (DeathMontage)
+	{
+		PlayAnimMontage(DeathMontage);
+	}
 }

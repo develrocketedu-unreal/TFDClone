@@ -90,4 +90,13 @@ protected:
 
 	UPROPERTY(EditDefaultsOnly, Category="TFD|Death")
 	float CorpseTime = 1.f;
+	
+	/*
+	NetMulticast
+	*/
+	UFUNCTION(NetMulticast, Unreliable)
+	void MulticastPlayAttack();
+	
+	UFUNCTION(NetMulticast, Unreliable)
+	void MulticastPlayDeath();
 };
