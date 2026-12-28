@@ -6,6 +6,7 @@
 #include "TFDPlayerState.generated.h"
 
 class UTFDAbilitySystemComponent;
+class UTFDProgressionComponent; // 성장시스템 컴포넌트
 class UTFDCombatSet;
 class UTFDProgressionSet;
 
@@ -22,6 +23,9 @@ public:
 	UTFDAbilitySystemComponent* GetTFDAbilitySystemComponent() const { return AbilitySystemComponent; }
 	const UTFDCombatSet* GetCombatSet() const { return CombatSet; }
 	const UTFDProgressionSet* GetProgressionSet() const { return ProgressionSet; }
+	
+	// 성장 컴포넌트 외부 접근용 Getter
+	UTFDProgressionComponent* GetProgressionComponent() const { return ProgressionComponent; }
 
 private:
 	UPROPERTY(VisibleAnywhere, Category="AbilitySystem")
@@ -32,4 +36,7 @@ private:
 
 	UPROPERTY()
 	TObjectPtr<UTFDProgressionSet> ProgressionSet;
+	
+	UPROPERTY(VisibleAnywhere, Category="Progression") // 성장 컴포넌트 변수
+	TObjectPtr<UTFDProgressionComponent> ProgressionComponent;
 };
