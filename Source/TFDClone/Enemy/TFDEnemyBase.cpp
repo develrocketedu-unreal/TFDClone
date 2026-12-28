@@ -5,6 +5,7 @@
 #include "AbilitySystem/Effects/TFDDamageEffect.h"
 #include "AbilitySystem/TFDGameplayTags.h"
 #include "Enemy/TFDEnemyAIController.h"
+#include "GameFramework/CharacterMovementComponent.h"
 
 ATFDEnemyBase::ATFDEnemyBase()
 {
@@ -27,6 +28,22 @@ void ATFDEnemyBase::BeginPlay()
 	AbilitySystemComponent->InitAbilityActorInfo(this, this);
 	CombatSet->OnOutOfHealth.AddUObject(this, &ATFDEnemyBase::HandleOutOfHealth); // 등록
 	
+	AbilitySystemComponent->GetGameplayAttributeValueChangeDelegate(UTFDCombatSet::GetMoveSpeedAttribute())
+		.AddUObject(this, &ATFDEnemyBase::OnMoveSpeedChanged);
+	
+	/*
+	속성값은 서버가 정함
+	*/
+	if (HasAuthority())
+	{
+		AbilitySystemComponent->SetNumericAttributeBase(UTFDCombatSet::GetMoveSpeedAttribute(),
+			BaseMoveSpeed);
+	}
+	GetCharacterMovement()->MaxWalkSpeed = CombatSet->GetMoveSpeed();
+	
+	/*
+	DEBUG
+	*/
 	UE_LOG(LogTemp, Warning, TEXT("적 체력: %f"), CombatSet->GetHealth());
 }
 
@@ -36,6 +53,14 @@ void ATFDEnemyBase::HandleOutOfHealth(AActor* Killer, float DamageAmount)
 	
 	UE_LOG(LogTemp, Warning, TEXT("적 사망"));
 	OnEnemyDied.Broadcast(this, Killer);
+	
+	/*
+	추적 중지
+	*/
+	DetachFromControllerPendingDestroy();
+	GetCharacterMovement()->StopMovementImmediately();
+	GetCharacterMovement()->DisableMovement();
+	SetActorEnableCollision(false);
 	
 	SetLifeSpan(1.f);
 }
@@ -69,4 +94,9 @@ void ATFDEnemyBase::TestHit30()
 UAbilitySystemComponent* ATFDEnemyBase::GetAbilitySystemComponent() const
 {
 	return AbilitySystemComponent;
+}
+
+void ATFDEnemyBase::OnMoveSpeedChanged(const FOnAttributeChangeData& Data)
+{
+	GetCharacterMovement()->MaxWalkSpeed = Data.NewValue;
 }

@@ -10,6 +10,7 @@
 class UTFDAbilitySystemComponent;
 class UTFDCombatSet;
 class ATFDEnemyBase;
+struct FOnAttributeChangeData;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FTFDEnemyDied, ATFDEnemyBase*, Enemy, AActor*, Killer);
 
@@ -29,6 +30,14 @@ public:
 protected:
 	virtual void BeginPlay() override;
 	void HandleOutOfHealth(AActor* Killer, float DamageAmount);
+	
+	void OnMoveSpeedChanged(const FOnAttributeChangeData& Data);
+	
+	/*
+	BP에서 적 종류별로 변경가능
+	*/
+	UPROPERTY(EditDefaultsOnly, Category="TFD")
+	float BaseMoveSpeed = 350.f;
 	
 	/*
 	Test
