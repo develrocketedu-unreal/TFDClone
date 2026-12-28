@@ -6,6 +6,7 @@
 #include "GameFramework/Character.h"
 #include "Logging/LogMacros.h"
 #include "AbilitySystemInterface.h"
+#include "GameplayTagContainer.h"
 #include "TFDCloneCharacter.generated.h"
 
 class USpringArmComponent;
@@ -51,6 +52,24 @@ protected:
 	/** Mouse Look Input Action */
 	UPROPERTY(EditAnywhere, Category="Input")
 	UInputAction* MouseLookAction;
+	
+	/*
+	기본 공격
+	*/
+	UPROPERTY(EditAnywhere, Category="Input")
+	TObjectPtr<UInputAction> PrimaryAttackAction;
+	
+	/*
+	스킬 입력
+	*/
+	UPROPERTY(EditDefaultsOnly, Category="Input|Skills")
+	TObjectPtr<UInputAction> Skill1Action;
+
+	UPROPERTY(EditDefaultsOnly, Category="Input|Skills")
+	TObjectPtr<UInputAction> Skill2Action;
+
+	UPROPERTY(EditDefaultsOnly, Category="Input|Skills")
+	TObjectPtr<UInputAction> Skill3Action;
 
 public:
 
@@ -97,6 +116,36 @@ protected:
 
 	/** Called for looking input */
 	void Look(const FInputActionValue& Value);
+	
+	/*
+	기본 공격 시작
+	*/
+	void StartPrimaryAttack();
+	
+	/*
+	다음 기본 공격 가능 시간
+	*/
+	double NextPrimaryFireTime = 0.0;
+
+	/*
+	기본 공격 히트스캔
+	*/
+	void TryFirePrimaryHitscan(const FVector& AimDirection);
+
+	/*
+	마우스 조준 방향 갱신
+	*/
+	void UpdatePrimaryAim();
+
+	/*
+	기본 공격 종료
+	*/
+	void StopPrimaryAttack();
+	
+	/*
+	공통 스킬 입력 처리
+	*/
+	void HandleSkillPressed(FGameplayTag SlotTag);
 
 public:
 
