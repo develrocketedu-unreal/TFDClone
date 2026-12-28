@@ -81,4 +81,13 @@ protected:
 	FTimerHandle AttackHitTimer;
 	double AttackEndTime = 0.0;
 	double NextAttackTime = 0.0;
+	
+	/*
+	Death
+	*/
+	UPROPERTY(EditDefaultsOnly, Category="TFD|Death")
+	TObjectPtr<UAnimMontage> DeathMontage;
+
+	UPROPERTY(EditDefaultsOnly, Category="TFD|Death")
+	float CorpseTime = 1.f;
 };

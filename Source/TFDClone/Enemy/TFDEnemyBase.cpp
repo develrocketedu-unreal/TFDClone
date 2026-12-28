@@ -89,7 +89,8 @@ void ATFDEnemyBase::HandleOutOfHealth(AActor* Killer, float DamageAmount)
 	GetCharacterMovement()->DisableMovement();
 	SetActorEnableCollision(false);
 	
-	SetLifeSpan(1.f);
+	const float Duration = DeathMontage ? PlayAnimMontage(DeathMontage) : 0.f;
+	SetLifeSpan(Duration + CorpseTime);
 }
 
 void ATFDEnemyBase::TestHit30()
