@@ -13,6 +13,19 @@
 void ATFDClonePlayerController::BeginPlay()
 {
 	Super::BeginPlay();
+	
+	if (IsLocalPlayerController() && !ShouldUseTouchControls())
+	{
+		SetShowMouseCursor(true);
+
+		FInputModeGameAndUI InputMode;
+
+		InputMode.SetHideCursorDuringCapture(false);
+
+		InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+
+		SetInputMode(InputMode);
+	}
 
 	// only spawn touch controls on local player controllers
 	if (IsLocalPlayerController() && ShouldUseTouchControls())

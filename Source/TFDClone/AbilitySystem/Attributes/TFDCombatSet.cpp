@@ -10,6 +10,8 @@ UTFDCombatSet::UTFDCombatSet()
 	InitShield(0.f);
 	InitMaxShield(0.f);
 	InitAttackPower(10.f);
+	InitAttackRange(2000.f);
+	InitAttackSpeed(5.f);
 	InitDefense(0.f);
 	InitMoveSpeed(500.f);
 	InitIncomingDamage(0.f);
@@ -24,6 +26,8 @@ void UTFDCombatSet::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 	DOREPLIFETIME_CONDITION_NOTIFY(UTFDCombatSet, Shield, COND_None, REPNOTIFY_Always);
 	DOREPLIFETIME_CONDITION_NOTIFY(UTFDCombatSet, MaxShield, COND_None, REPNOTIFY_Always);
 	DOREPLIFETIME_CONDITION_NOTIFY(UTFDCombatSet, AttackPower, COND_None, REPNOTIFY_Always);
+	DOREPLIFETIME_CONDITION_NOTIFY(UTFDCombatSet, AttackRange, COND_None, REPNOTIFY_Always);
+	DOREPLIFETIME_CONDITION_NOTIFY(UTFDCombatSet, AttackSpeed, COND_None, REPNOTIFY_Always);
 	DOREPLIFETIME_CONDITION_NOTIFY(UTFDCombatSet, Defense, COND_None, REPNOTIFY_Always);
 	DOREPLIFETIME_CONDITION_NOTIFY(UTFDCombatSet, MoveSpeed, COND_None, REPNOTIFY_Always);
 }
@@ -44,8 +48,12 @@ void UTFDCombatSet::PreAttributeChange(const FGameplayAttribute& Attribute, floa
 	{
 		NewValue = FMath::Max(NewValue, 1.f);
 	}
-	else if (Attribute == GetMaxShieldAttribute() || Attribute == GetDefenseAttribute()
-		|| Attribute == GetAttackPowerAttribute() || Attribute == GetMoveSpeedAttribute())
+	else if (Attribute == GetMaxShieldAttribute()
+		|| Attribute == GetDefenseAttribute()
+		|| Attribute == GetAttackPowerAttribute()
+		|| Attribute == GetAttackRangeAttribute()
+		|| Attribute == GetAttackSpeedAttribute()
+		|| Attribute == GetMoveSpeedAttribute())
 	{
 		NewValue = FMath::Max(NewValue, 0.f);
 	}
@@ -99,5 +107,7 @@ void UTFDCombatSet::OnRep_MaxHealth(const FGameplayAttributeData& OldValue)		{ G
 void UTFDCombatSet::OnRep_Shield(const FGameplayAttributeData& OldValue)		{ GAMEPLAYATTRIBUTE_REPNOTIFY(UTFDCombatSet, Shield, OldValue); }
 void UTFDCombatSet::OnRep_MaxShield(const FGameplayAttributeData& OldValue)		{ GAMEPLAYATTRIBUTE_REPNOTIFY(UTFDCombatSet, MaxShield, OldValue); }
 void UTFDCombatSet::OnRep_AttackPower(const FGameplayAttributeData& OldValue)	{ GAMEPLAYATTRIBUTE_REPNOTIFY(UTFDCombatSet, AttackPower, OldValue); }
+void UTFDCombatSet::OnRep_AttackRange(const FGameplayAttributeData& OldValue)	{ GAMEPLAYATTRIBUTE_REPNOTIFY(UTFDCombatSet, AttackRange, OldValue); }
+void UTFDCombatSet::OnRep_AttackSpeed(const FGameplayAttributeData& OldValue)	{ GAMEPLAYATTRIBUTE_REPNOTIFY(UTFDCombatSet, AttackSpeed, OldValue); }
 void UTFDCombatSet::OnRep_Defense(const FGameplayAttributeData& OldValue)		{ GAMEPLAYATTRIBUTE_REPNOTIFY(UTFDCombatSet, Defense, OldValue); }
 void UTFDCombatSet::OnRep_MoveSpeed(const FGameplayAttributeData& OldValue)		{ GAMEPLAYATTRIBUTE_REPNOTIFY(UTFDCombatSet, MoveSpeed, OldValue); }

@@ -2,23 +2,36 @@
 
 #include "TFDCloneCharacter.h"
 #include "Engine/LocalPlayer.h"
+#include "Engine/World.h"
+#include "Engine/HitResult.h"
+#include "Engine/OverlapResult.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
+#include "CollisionQueryParams.h"
+#include "CollisionShape.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "GameFramework/Controller.h"
+#include "GameFramework/PlayerController.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
+#include "Enemy/TFDEnemyBase.h"
 #include "InputActionValue.h"
+#include "InputAction.h"
 #include "TFDClone.h"
+#include "TimerManager.h"
 #include "AbilitySystem/TFDAbilitySystemComponent.h"
 #include "AbilitySystem/Attributes/TFDCombatSet.h"
 #include "Player/TFDPlayerState.h"
 #include "Progression/TFDProgressionComponent.h"
 
+#include "DrawDebugHelpers.h"
+
 #include "AbilitySystem/Attributes/TFDProgressionSet.h"
 #include "AbilitySystem/Effects/TFDExpEffect.h"
 #include "AbilitySystem/TFDGameplayTags.h"
+
+
 
 ATFDCloneCharacter::ATFDCloneCharacter()
 {
@@ -77,6 +90,51 @@ void ATFDCloneCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputC
 		EnhancedInputComponent->BindAction(MoveAction, ETriggerEvent::Triggered, this, &ATFDCloneCharacter::Move);
 
 		// Looking: 쿼터뷰에서는 카메라 회전을 쓰지 않으므로 Look / MouseLook 바인딩 제거
+		
+		// 기본 공격
+		if (PrimaryAttackAction)
+		{
+			EnhancedInputComponent->BindAction(PrimaryAttackAction, ETriggerEvent::Started,this, &ATFDCloneCharacter::StartPrimaryAttack);
+			EnhancedInputComponent->BindAction(PrimaryAttackAction, ETriggerEvent::Triggered,this, &ATFDCloneCharacter::UpdatePrimaryAim);
+			EnhancedInputComponent->BindAction(PrimaryAttackAction, ETriggerEvent::Completed, this, &ATFDCloneCharacter::StopPrimaryAttack);
+			EnhancedInputComponent->BindAction(PrimaryAttackAction, ETriggerEvent::Canceled,this, &ATFDCloneCharacter::StopPrimaryAttack);
+		}
+		else
+		{
+			UE_LOG(LogTemp, Warning, TEXT("PrimaryAttackAction이 할당되지 않았습니다."));
+		}
+		
+		/*
+		스킬 입력 바인딩
+		*/
+		const auto BindSkill = [this, EnhancedInputComponent]( const UInputAction* Action, FGameplayTag SlotTag)
+		{
+			if (!Action)
+			{
+				UE_LOG(LogTFDClone, Warning,TEXT("[SkillInput] Missing action for %s"), *SlotTag.ToString());
+
+				return;
+			}
+
+			EnhancedInputComponent->BindAction(Action, ETriggerEvent::Started, this, &ATFDCloneCharacter::HandleSkillPressed, SlotTag);
+		};
+
+		BindSkill(Skill1Action, TFDGameplayTags::Input_Ability_Skill1);
+		BindSkill(Skill2Action, TFDGameplayTags::Input_Ability_Skill2);
+		BindSkill(Skill3Action, TFDGameplayTags::Input_Ability_Skill3);
+		
+		/*
+		자동조준 바인딩
+		*/
+		if (AutoAimAction)
+		{
+			EnhancedInputComponent->BindAction(AutoAimAction,ETriggerEvent::Started,this,&ATFDCloneCharacter::ToggleAutoAim);
+		}
+		else
+		{
+			UE_LOG(LogTFDClone, Warning, TEXT("[AutoAim] Missing AutoAimAction"));
+		}
+		
 	}
 	else
 	{
@@ -221,3 +279,430 @@ void ATFDCloneCharacter::TestExp25()
 		AbilitySystemComponent->GetNumericAttribute(UTFDProgressionSet::GetExpToNextLevelAttribute()));
 }
 
+// 공격 시작
+void ATFDCloneCharacter::StartPrimaryAttack()
+{
+	bPrimaryHeld = true;
+
+	UpdateAimRotationMode();
+
+	UE_LOG(LogTemp, Warning, TEXT("기본 공격 시작"));
+}
+
+//마우스 조준 방향 계산
+void ATFDCloneCharacter::UpdatePrimaryAim()
+{
+	APlayerController* PC = Cast<APlayerController>(GetController());
+
+	if (!PC || !PC->IsLocalController())
+	{
+		return;
+	}
+	
+	/*
+	자동조준 대상이 있으면 해당 방향으로 사격
+	*/
+	ATFDEnemyBase* Target = AutoAimTarget.Get();
+
+	if (Target && Target->GetActorEnableCollision())
+	{
+		const FVector Direction = (Target->GetActorLocation() - GetActorLocation()).GetSafeNormal2D();
+
+		if (!Direction.IsNearlyZero())
+		{
+			PC->SetControlRotation(Direction.Rotation());
+			TryFirePrimaryHitscan(Direction);
+
+			return;
+		}
+	}
+
+	/*
+	1. 마우스 화면 좌표를 월드 광선으로 변환
+	*/
+	FVector WorldOrigin;
+	FVector WorldDirection;
+
+	if (!PC->DeprojectMousePositionToWorld(
+		WorldOrigin, WorldDirection))
+	{
+		return;
+	}
+
+	/*
+	2. 플레이어 위치 가져오기
+	*/
+	const FVector PlayerLocation = GetActorLocation();
+
+	/*
+	3. 평면과 평행한 경우 예외 처리
+	*/
+	if (FMath::IsNearlyZero(WorldDirection.Z))
+	{
+		return;
+	}
+
+	/*
+	4. 캐릭터 높이의 평면까지 거리 계산
+	*/
+	const double Distance = (PlayerLocation.Z - WorldOrigin.Z) / WorldDirection.Z;
+
+	if (Distance <= 0.0)
+	{
+		return;
+	}
+
+	/*
+	5. 실제 조준 위치 계산
+	*/
+	const FVector AimPoint = WorldOrigin + WorldDirection * Distance;
+
+	/*
+	6. 플레이어에서 조준 위치로 향하는 방향
+	*/
+	const FVector AimDirection = (AimPoint - PlayerLocation).GetSafeNormal2D();
+
+	if (AimDirection.IsNearlyZero())
+	{
+		return;
+	}
+
+	/*
+	7. 캐릭터 회전
+	*/
+	PC->SetControlRotation(AimDirection.Rotation());
+
+	/*
+	8. 기본 공격 히트스캔
+	*/
+	TryFirePrimaryHitscan(AimDirection);
+
+	/*
+	9. 조준 위치 표시
+	*/
+	DrawDebugSphere(GetWorld(), AimPoint,15.f,12,FColor::Yellow,false,-1.f);
+}
+
+// 공격 종료
+void ATFDCloneCharacter::StopPrimaryAttack()
+{
+	bPrimaryHeld = false;
+
+	UpdateAimRotationMode();
+
+	UE_LOG(LogTemp, Warning, TEXT("기본 공격 종료"));
+}
+
+// 스킬 입력 확인
+void ATFDCloneCharacter::HandleSkillPressed(FGameplayTag SlotTag)
+{
+	UE_LOG(LogTFDClone, Log,TEXT("[SkillInput] %s | %s"), *GetClass()->GetName(), *SlotTag.ToString());
+}
+
+void ATFDCloneCharacter::TryFirePrimaryHitscan(const FVector& AimDirection)
+{
+	UWorld* World = GetWorld();
+
+	if (!World || !AbilitySystemComponent)
+	{
+		return;
+	}
+
+	/*
+	공격 가능 시간 확인
+	*/
+	const double Now = World->GetTimeSeconds();
+
+	if (Now < NextPrimaryFireTime)
+	{
+		return;
+	}
+
+	/*
+	GAS에서 현재 사거리와 공격 속도 가져오기
+	*/
+	const float Range = AbilitySystemComponent->GetNumericAttribute(UTFDCombatSet::GetAttackRangeAttribute());
+
+	const float Rate = AbilitySystemComponent->GetNumericAttribute(UTFDCombatSet::GetAttackSpeedAttribute());
+
+	if (Range <= 0.f || Rate <= 0.f)
+	{
+		return;
+	}
+
+	/*
+	다음 공격 가능 시간 계산
+	*/
+	NextPrimaryFireTime = Now + 1.0 / Rate;
+
+	/*
+	발사 시작점과 끝점 계산
+	*/
+	const FVector Start = GetActorLocation();
+	const FVector End = Start + AimDirection * Range;
+	
+	/*
+	히트스캔 충돌 검사
+	*/
+	FHitResult Hit;
+	const bool bHit = TracePrimary(Hit, Start, End);
+
+	/*
+	적 명중 여부 확인
+	*/
+	ATFDEnemyBase* Enemy = Cast<ATFDEnemyBase>(Hit.GetActor());
+
+	const FVector Stop = bHit ? Hit.ImpactPoint : End;
+	
+	
+	//빨간색: 최대거리까지 충돌 없음, 주황색: 벽 등 다른 물체 충돌, 초록색: 적 명중
+	const FColor Color = Enemy ? FColor::Green : (bHit ? FColor::Orange : FColor::Red);
+
+	/*
+	디버그 라인 출력
+	*/
+	DrawDebugLine(World, Start, Stop, Color, false, 0.1f, 0, 3.f);
+
+	/*
+	피격 대상과 거리 로그 출력
+	*/
+	UE_LOG(LogTFDClone, Log,TEXT("[Primary] %s | %.0f cm"), *GetNameSafe(Hit.GetActor()), FVector::Dist(Start, Stop));
+}
+
+void ATFDCloneCharacter::UpdateAimRotationMode()
+{
+	const bool bAiming = bPrimaryHeld || AutoAimTarget.IsValid();
+
+	bUseControllerRotationYaw = bAiming;
+
+	GetCharacterMovement()->bOrientRotationToMovement = !bAiming;
+}
+
+bool ATFDCloneCharacter::TracePrimary(FHitResult& Hit, const FVector& Start, const FVector& End) const
+{
+	/*
+	충돌 검사 대상 설정
+	*/
+	FCollisionObjectQueryParams Types(ECC_Enemy);
+
+	Types.AddObjectTypesToQuery(ECC_WorldStatic);
+	Types.AddObjectTypesToQuery(ECC_WorldDynamic);
+	Types.AddObjectTypesToQuery(ECC_PhysicsBody);
+
+	/*
+	자기 자신 제외
+	*/
+	FCollisionQueryParams Params;
+	Params.AddIgnoredActor(this);
+
+	/*
+	첫 번째 충돌 검사
+	*/
+	return GetWorld()->LineTraceSingleByObjectType(Hit, Start, End, Types, Params);
+}
+
+
+/*
+ 자동조준
+*/
+
+void ATFDCloneCharacter::ToggleAutoAim()
+{
+	FTimerManager& Timers = GetWorldTimerManager();
+
+	/*
+	이미 실행 중이면 자동조준 종료
+	*/
+	if (Timers.IsTimerActive(AutoAimTimer))
+	{
+		StopAutoAim();
+		return;
+	}
+
+	/*
+	반복 타이머 설정
+	*/
+	FTimerManagerTimerParameters Settings;
+
+	Settings.bLoop = true;
+	Settings.bMaxOncePerFrame = true;
+
+	Timers.SetTimer(AutoAimTimer,this,&ATFDCloneCharacter::RefreshAutoAim,0.1f, Settings);
+
+	UE_LOG(LogTFDClone, Log, TEXT("[AutoAim] ON"));
+
+	/*
+	첫 번째 적 탐색은 즉시 실행
+	*/
+	RefreshAutoAim();
+}
+
+void ATFDCloneCharacter::StopAutoAim()
+{
+	/*
+	반복 타이머 제거
+	*/
+	GetWorldTimerManager().ClearTimer(AutoAimTimer);
+
+	/*
+	타겟 초기화
+	*/
+	AutoAimTarget.Reset();
+
+	/*
+	회전 방식 복구
+	*/
+	UpdateAimRotationMode();
+
+	UE_LOG(LogTFDClone, Log, TEXT("[AutoAim] OFF"));
+}
+
+void ATFDCloneCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	GetWorldTimerManager().ClearTimer(AutoAimTimer);
+
+	Super::EndPlay(EndPlayReason);
+}
+
+ATFDEnemyBase* ATFDCloneCharacter::FindNearestEnemy() const
+{
+    if (!AbilitySystemComponent)
+    {
+        return nullptr;
+    }
+
+    /*
+    1. 현재 캐릭터의 기본 공격 사거리 가져오기
+    */
+    const float Range = AbilitySystemComponent->GetNumericAttribute(UTFDCombatSet::GetAttackRangeAttribute());
+
+    if (Range <= 0.f)
+    {
+        return nullptr;
+    }
+
+    /*
+    2. 캐릭터 위치 가져오기
+    */
+    const FVector Start = GetActorLocation();
+
+    /*
+    3. 사거리 안의 적 검색
+    */
+    TArray<FOverlapResult> Candidates;
+
+    GetWorld()->OverlapMultiByObjectType(Candidates, Start, FQuat::Identity, FCollisionObjectQueryParams(ECC_Enemy), FCollisionShape::MakeSphere(Range));
+
+    /*
+    4. 가장 가까운 적을 저장할 변수
+    */
+    ATFDEnemyBase* Best = nullptr;
+
+    double BestDistSq = static_cast<double>(Range) * Range;
+
+    /*
+    5. 검색된 적들을 순회
+    */
+    for (const FOverlapResult& Result : Candidates)
+    {
+        ATFDEnemyBase* Enemy = Cast<ATFDEnemyBase>(Result.GetActor());
+
+        if (!IsValid(Enemy))
+        {
+            continue;
+        }
+
+        /*
+        6. 수평 거리 계산
+        */
+        FVector Offset = Enemy->GetActorLocation() - Start;
+
+        Offset.Z = 0.0;
+
+        const double DistSq = Offset.SizeSquared();
+
+        if (Offset.IsNearlyZero() || DistSq > BestDistSq)
+        {
+            continue;
+        }
+
+        /*
+        7. 죽은 적 제외
+        */
+        const UAbilitySystemComponent* EnemyASC = Enemy->GetAbilitySystemComponent();
+
+        if (!EnemyASC ||EnemyASC-> HasMatchingGameplayTag(TFDGameplayTags::State_Dead))
+        {
+            continue;
+        }
+
+        /*
+        8. 벽이나 장애물에 가려진 적 제외
+        */
+        FHitResult Hit;
+
+        if (!TracePrimary(Hit, Start, Start + Offset) || Hit.GetActor() != Enemy)
+        {
+            continue;
+        }
+
+        /*
+        9. 가장 가까운 적 갱신
+        */
+        Best = Enemy;
+        BestDistSq = DistSq;
+    }
+
+    return Best;
+}
+
+void ATFDCloneCharacter::RefreshAutoAim()
+{
+
+	//로컬 플레이어 확인
+	APlayerController* PC = Cast<APlayerController>(GetController());
+
+	if (!PC || !PC->IsLocalController())
+	{
+		bPrimaryHeld = false;
+		StopAutoAim();
+		return;
+	}
+	
+	// 가장 가까운 적 검색
+	ATFDEnemyBase* Target = FindNearestEnemy();
+
+
+	// 타겟이 변경된 경우 로그 출력
+	if (AutoAimTarget.Get() != Target)
+	{
+		UE_LOG(LogTFDClone, Log, TEXT("[AutoAim] Target = %s"), *GetNameSafe(Target));
+	}
+
+
+	//타겟 저장 및 회전 방식 갱신
+	AutoAimTarget = Target;
+
+	UpdateAimRotationMode();
+
+	if (!Target)
+	{
+		return;
+	}
+
+
+	//적 방향 계산
+
+	const FVector Start = GetActorLocation();
+	FVector Offset = Target->GetActorLocation() - Start;
+	Offset.Z = 0.0;
+	
+	//캐릭터 회전
+	if (!bPrimaryHeld)
+	{
+		PC->SetControlRotation(Offset.Rotation());
+	}
+	
+	//자동조준 디버그 라인
+	DrawDebugLine(GetWorld(),Start,Start + Offset, FColor::Cyan,false,0.1f,0,1.f);
+}
