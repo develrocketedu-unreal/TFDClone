@@ -23,5 +23,13 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "TFD")
 	float StopDistance = 50.f;
 	
+	UPROPERTY(EditDefaultsOnly, Category = "TFD")
+	float SpreadStartDistance = 600.f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "TFD")
+	float SpreadRadius = 400.f;
+	
+	FVector ChaseOffset = FVector::ZeroVector;
+	
 	FTimerHandle ChaseTimer;
 };

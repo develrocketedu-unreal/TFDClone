@@ -5,11 +5,15 @@
 #include "AbilitySystem/TFDGameplayTags.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
+#include "Navigation/PathFollowingComponent.h"
 #include "TimerManager.h"
 
 void ATFDEnemyAIController::OnPossess(APawn* InPawn)
 {
 	Super::OnPossess(InPawn);
+	
+	const FVector2D Rand = FMath::RandPointInCircle(SpreadRadius);
+	ChaseOffset = FVector(Rand.X, Rand.Y, 0.f);
 	
 	GetWorldTimerManager().SetTimer(
 		ChaseTimer, this, &ATFDEnemyAIController::UpdateChase, ChaseInterval, true, 0.1f);
@@ -30,6 +34,22 @@ void ATFDEnemyAIController::UpdateChase()
 		StopMovement(); // AIController 내장 함수
 		return;
 	}
+	
+	const float Dist = FVector::Dist2D(GetPawn()->GetActorLocation(), Target->GetActorLocation());
+	if (Dist > SpreadStartDistance)
+	{
+		/*
+		언리얼 엔진의 AI 이동 시스템에서 지정한 위치까지 AI 캐릭터를 이동시키는 명령
+		*/
+		const EPathFollowingRequestResult::Type Result = MoveToLocation(
+			Target->GetActorLocation() + ChaseOffset, StopDistance, true, true, true);
+	
+		if (Result != EPathFollowingRequestResult::Failed) // RequestSuccessful, AlreadyAtGoal
+		{
+			return;
+		}
+	}
+	
 	MoveToActor(Target, StopDistance);
 }
 
