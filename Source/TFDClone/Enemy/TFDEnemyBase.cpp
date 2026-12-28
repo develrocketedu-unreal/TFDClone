@@ -4,6 +4,7 @@
 #include "AbilitySystem/Attributes/TFDCombatSet.h"
 #include "AbilitySystem/Effects/TFDDamageEffect.h"
 #include "AbilitySystem/TFDGameplayTags.h"
+#include "Enemy/TFDEnemyAIController.h"
 
 ATFDEnemyBase::ATFDEnemyBase()
 {
@@ -11,6 +12,12 @@ ATFDEnemyBase::ATFDEnemyBase()
 	AbilitySystemComponent->SetReplicationMode(EGameplayEffectReplicationMode::Minimal);
 
 	CombatSet = CreateDefaultSubobject<UTFDCombatSet>(TEXT("CombatSet"));
+	
+	/*
+	맵에 배치한 적과 스폰된 적 모두 AI가 조종
+	*/
+	AIControllerClass = ATFDEnemyAIController::StaticClass();
+	AutoPossessAI = EAutoPossessAI::PlacedInWorldOrSpawned;
 }
 
 void ATFDEnemyBase::BeginPlay()
