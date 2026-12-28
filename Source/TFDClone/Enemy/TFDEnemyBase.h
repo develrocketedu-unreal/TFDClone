@@ -10,6 +10,7 @@
 class UTFDAbilitySystemComponent;
 class UTFDCombatSet;
 class ATFDEnemyBase;
+struct FOnAttributeChangeData;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FTFDEnemyDied, ATFDEnemyBase*, Enemy, AActor*, Killer);
 
@@ -23,6 +24,16 @@ public:
 	
 	virtual UAbilitySystemComponent* GetAbilitySystemComponent() const override;
 	
+	/*
+	Attack
+	*/
+	void TryAttack(APawn* Target);
+	bool IsAttacking() const;
+	float GetAttackRange() const
+	{
+		return AttackRange;
+	}
+	
 	UPROPERTY(BlueprintAssignable, Category="TFD")
 	FTFDEnemyDied OnEnemyDied;
 	
@@ -30,11 +41,17 @@ protected:
 	virtual void BeginPlay() override;
 	void HandleOutOfHealth(AActor* Killer, float DamageAmount);
 	
+	void OnMoveSpeedChanged(const FOnAttributeChangeData& Data);
+
+	UPROPERTY(EditDefaultsOnly, Category="TFD")
+	float BaseMoveSpeed = 350.f;
+	
 	/*
 	Test
 	*/
 	UFUNCTION(CallInEditor, Category="TFD")
 	void TestHit30();
+	void ApplyTestHit30();
 
 	UPROPERTY(VisibleAnywhere, Category="TFD")
 	TObjectPtr<UTFDAbilitySystemComponent> AbilitySystemComponent;
@@ -43,4 +60,44 @@ protected:
 	TObjectPtr<UTFDCombatSet> CombatSet;
 	
 	// TArray<FActiveGameplayEffectHandle> RemoveEffectHandles;
+	
+	/*
+	Attack
+	*/
+	void ApplyAttackDamage();
+
+	UPROPERTY(EditDefaultsOnly, Category="TFD|Attack")
+	TObjectPtr<UAnimMontage> AttackMontage;
+
+	UPROPERTY(EditDefaultsOnly, Category="TFD|Attack")
+	float AttackRange = 180.f;
+
+	UPROPERTY(EditDefaultsOnly, Category="TFD|Attack")
+	float AttackHitDelay = 0.5f;
+
+	UPROPERTY(EditDefaultsOnly, Category="TFD|Attack")
+	float AttackCooldown = 2.f;
+
+	TWeakObjectPtr<APawn> AttackTarget;
+	FTimerHandle AttackHitTimer;
+	double AttackEndTime = 0.0;
+	double NextAttackTime = 0.0;
+	
+	/*
+	Death
+	*/
+	UPROPERTY(EditDefaultsOnly, Category="TFD|Death")
+	TObjectPtr<UAnimMontage> DeathMontage;
+
+	UPROPERTY(EditDefaultsOnly, Category="TFD|Death")
+	float CorpseTime = 1.f;
+	
+	/*
+	NetMulticast
+	*/
+	UFUNCTION(NetMulticast, Unreliable)
+	void MulticastPlayAttack();
+	
+	UFUNCTION(NetMulticast, Reliable)
+	void MulticastPlayDeath();
 };
