@@ -4,8 +4,10 @@
 #include "AbilitySystem/Attributes/TFDCombatSet.h"
 #include "AbilitySystem/Effects/TFDDamageEffect.h"
 #include "AbilitySystem/TFDGameplayTags.h"
+#include "Components/CapsuleComponent.h"
 #include "Enemy/TFDEnemyAIController.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "TFDClone.h"
 
 ATFDEnemyBase::ATFDEnemyBase()
 {
@@ -19,6 +21,9 @@ ATFDEnemyBase::ATFDEnemyBase()
 	*/
 	AIControllerClass = ATFDEnemyAIController::StaticClass();
 	AutoPossessAI = EAutoPossessAI::PlacedInWorldOrSpawned;
+	
+	GetCapsuleComponent()->SetCollisionObjectType(ECC_Enemy);
+	GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Pawn, ECR_Overlap);
 }
 
 void ATFDEnemyBase::BeginPlay()
