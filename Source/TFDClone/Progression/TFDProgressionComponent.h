@@ -13,6 +13,7 @@
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
 #include "TFDUpgradeData.h"
+#include "TFDUpgradeOptions.h"
 #include "TFDProgressionComponent.generated.h"
 
 /*
@@ -52,7 +53,7 @@ public:
 	{
 		return CurrentUpgradeOffer.OfferId > 0
 			&& CurrentUpgradeOffer.PendingUpgradeCount > 0
-			&& !CurrentUpgradeOffer.OptionIds.IsEmpty();
+			&& CurrentUpgradeOffer.OptionIds.Num() == TFDUpgradeOptions::CardCount;
 	}
 	/*
 	강화 선택 완료 요청

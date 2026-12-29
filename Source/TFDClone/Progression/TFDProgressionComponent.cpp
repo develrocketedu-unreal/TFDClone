@@ -155,28 +155,39 @@ bool UTFDProgressionComponent::TryStartNextUpgradeOffer()
 		return false;
 	}
 
-	// 기존 강화 후보 목록 초기화
-	CurrentUpgradeOffer.OptionIds.Reset();
+	// 서버에서 플레이어의 스킬 상태 확인
+	const ATFDPlayerState* PS = Cast<ATFDPlayerState>(GetOwner());
+	if (!IsValid(PS) || !PS->HasAuthority())
+	{
+		return false;
+	}
 
-#if WITH_EDITOR
+	const UTFDAbilitySystemComponent* ASC = PS->GetTFDAbilitySystemComponent();
+	if (!IsValid(ASC))
+	{
+		return false;
+	}
 
-	// 테스트용 강화 후보
-	static const FName MoveSpeedId(TEXT("MoveSpeed"));
-	static const FName AttackSpeedId(TEXT("AttackSpeed"));
+	// 새 선택지에 표시할 카드 3장 생성
+	TFDUpgradeOptions::Generate(*ASC, CurrentUpgradeOffer.OptionIds);
 
-	CurrentUpgradeOffer.OptionIds.Add(MoveSpeedId);
-	CurrentUpgradeOffer.OptionIds.Add(AttackSpeedId);
-
-#endif
-
-	// 강화 후보가 없는 경우 선택 시작 방지
-	if (CurrentUpgradeOffer.OptionIds.IsEmpty())
+	if (CurrentUpgradeOffer.OptionIds.Num() != TFDUpgradeOptions::CardCount)
 	{
 		return false;
 	}
 
 	// 새로운 선택지 고유 번호 발급
 	CurrentUpgradeOffer.OfferId = ++LastIssuedOfferId;
+
+#if WITH_EDITOR
+	for (int32 Index = 0; Index < CurrentUpgradeOffer.OptionIds.Num(); ++Index)
+	{
+		UE_LOG(LogTFDClone, Display,
+			TEXT("[Progression] OfferId=%d Card[%d]=%s"),
+			CurrentUpgradeOffer.OfferId, Index,
+			*CurrentUpgradeOffer.OptionIds[Index].ToString());
+	}
+#endif
 
 	UE_LOG(LogTFDClone, Display,
 		TEXT("[Progression] 강화 선택 시작 | OfferId: %d | Options: %d"),
