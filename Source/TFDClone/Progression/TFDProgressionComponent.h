@@ -12,8 +12,17 @@
 
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
+#include "TFDUpgradeData.h"
+#include "TFDUpgradeOptions.h"
 #include "TFDProgressionComponent.generated.h"
 
+/*
+강화 선택 상태 변경 이벤트
+- 강화 선택 시작
+- 남은 강화 선택 횟수 변경
+- 강화 선택 완료
+*/
+DECLARE_MULTICAST_DELEGATE_OneParam(FTFDUpgradeOfferChangedDelegate, const FTFDUpgradeOffer&);
 
 UCLASS(BlueprintType, ClassGroup = (TFD))
 class TFDCLONE_API UTFDProgressionComponent : public UActorComponent
@@ -30,6 +39,35 @@ public:
 	*/
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category="TFD|Progression")
 	bool GrantExp(float Amount);
+	
+	// 현재 강화 선택 정보 반환
+	const FTFDUpgradeOffer& GetCurrentUpgradeOffer() const {return CurrentUpgradeOffer;}
+
+	// 남은 강화 선택 횟수 반환
+	UFUNCTION(BlueprintPure, Category="TFD|Progression")
+	int32 GetPendingUpgradeCount() const {return CurrentUpgradeOffer.PendingUpgradeCount;}
+	
+	// 현재 강화 선택 진행 여부
+	UFUNCTION(BlueprintPure, Category="TFD|Progression")
+	bool IsSelectingUpgrade() const
+	{
+		return CurrentUpgradeOffer.OfferId > 0
+			&& CurrentUpgradeOffer.PendingUpgradeCount > 0
+			&& CurrentUpgradeOffer.OptionIds.Num() == TFDUpgradeOptions::CardCount;
+	}
+	/*
+	강화 선택 완료 요청
+	- 서버에서만 처리
+	- 현재 선택지 번호 및 선택 인덱스 검증
+	- 정상 처리 여부 반환
+	*/
+	bool TryCompleteUpgradeSelection(
+		int32 InOfferId,
+		int32 InOptionIndex
+	);
+	
+	// 강화 선택 상태 변경 알림
+	FTFDUpgradeOfferChangedDelegate OnUpgradeOfferChanged;
 
 protected:
 	virtual void BeginPlay() override;
@@ -47,4 +85,19 @@ private:
 	*/
 	FDelegateHandle LevelUpHandle;
 
+	// 현재 플레이어의 강화 선택 정보
+	UPROPERTY(Transient)
+	FTFDUpgradeOffer CurrentUpgradeOffer;
+	
+	// 마지막으로 발급한 강화 선택지 번호
+	int32 LastIssuedOfferId = 0;
+	
+	/*
+	다음 강화 선택 시작 시도
+	- 남은 선택 횟수 확인
+	- 기존 선택 진행 여부 확인
+	- 강화 후보 준비
+	- 선택지 고유 번호 발급
+	*/
+	bool TryStartNextUpgradeOffer();
 };

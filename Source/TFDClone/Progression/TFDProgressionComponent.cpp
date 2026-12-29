@@ -6,12 +6,10 @@
 #include "Player/TFDPlayerState.h"
 #include "AbilitySystem/TFDAbilitySystemComponent.h"
 #include "AbilitySystem/Attributes/TFDProgressionSet.h"
-#include "AbilitySystem/Effects/TFDDamageEffect.h"
 #include "AbilitySystem/Effects/TFDExpEffect.h"
 #include "AbilitySystem/TFDGameplayTags.h"
 #include "TFDClone.h"
 
-// Sets default values for this component's properties
 UTFDProgressionComponent::UTFDProgressionComponent()
 {
 	PrimaryComponentTick.bCanEverTick = false;
@@ -111,7 +109,153 @@ void UTFDProgressionComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 
 void UTFDProgressionComponent::HandleLevelUp(int32 NewLevel)
 {
-	UE_LOG(LogTFDClone,Display, TEXT("[Progression] %s 레벨업! 현재 레벨: %d"), *GetNameSafe(GetOwner()), NewLevel);
+	// 서버 권한 확인
+	const ATFDPlayerState* PS =
+		Cast<ATFDPlayerState>(GetOwner());
+
+	if (!IsValid(PS) || !PS->HasAuthority())
+	{
+		return;
+	}
+
+	// 강화 선택 횟수 증가
+	++CurrentUpgradeOffer.PendingUpgradeCount;
+
+	// 다음 강화 선택 시작 시도
+	TryStartNextUpgradeOffer();
+
+	// 강화 선택 상태 변경 알림
+	OnUpgradeOfferChanged.Broadcast(CurrentUpgradeOffer);
+
+	UE_LOG(LogTFDClone, Display,
+		TEXT("[Progression] %s 레벨업! Level: %d | Pending: %d | OfferId: %d"),
+		*GetNameSafe(PS),
+		NewLevel,
+		CurrentUpgradeOffer.PendingUpgradeCount,
+		CurrentUpgradeOffer.OfferId);
 }
 
+bool UTFDProgressionComponent::TryStartNextUpgradeOffer()
+{
+	// 남은 강화 선택 횟수 확인
+	if (GetPendingUpgradeCount() <= 0)
+	{
+		return false;
+	}
 
+	// 이미 강화 선택이 진행 중이면 기존 선택지 유지
+	if (IsSelectingUpgrade())
+	{
+		return false;
+	}
+
+	// 선택지 번호 오버플로 방지
+	if (LastIssuedOfferId == MAX_int32)
+	{
+		return false;
+	}
+
+	// 서버에서 플레이어의 스킬 상태 확인
+	const ATFDPlayerState* PS = Cast<ATFDPlayerState>(GetOwner());
+	if (!IsValid(PS) || !PS->HasAuthority())
+	{
+		return false;
+	}
+
+	const UTFDAbilitySystemComponent* ASC = PS->GetTFDAbilitySystemComponent();
+	if (!IsValid(ASC))
+	{
+		return false;
+	}
+
+	// 새 선택지에 표시할 카드 3장 생성
+	TFDUpgradeOptions::Generate(*ASC, CurrentUpgradeOffer.OptionIds);
+
+	if (CurrentUpgradeOffer.OptionIds.Num() != TFDUpgradeOptions::CardCount)
+	{
+		return false;
+	}
+
+	// 새로운 선택지 고유 번호 발급
+	CurrentUpgradeOffer.OfferId = ++LastIssuedOfferId;
+
+#if WITH_EDITOR
+	for (int32 Index = 0; Index < CurrentUpgradeOffer.OptionIds.Num(); ++Index)
+	{
+		UE_LOG(LogTFDClone, Display,
+			TEXT("[Progression] OfferId=%d Card[%d]=%s"),
+			CurrentUpgradeOffer.OfferId, Index,
+			*CurrentUpgradeOffer.OptionIds[Index].ToString());
+	}
+#endif
+
+	UE_LOG(LogTFDClone, Display,
+		TEXT("[Progression] 강화 선택 시작 | OfferId: %d | Options: %d"),
+		CurrentUpgradeOffer.OfferId,
+		CurrentUpgradeOffer.OptionIds.Num());
+
+	return true;
+}
+
+bool UTFDProgressionComponent::TryCompleteUpgradeSelection(
+	int32 InOfferId,
+	int32 InOptionIndex)
+{
+	// 서버 권한 확인
+	const ATFDPlayerState* PS =
+		Cast<ATFDPlayerState>(GetOwner());
+
+	if (!IsValid(PS) || !PS->HasAuthority())
+	{
+		return false;
+	}
+
+	// 현재 강화 선택 진행 여부 확인
+	if (!IsSelectingUpgrade())
+	{
+		return false;
+	}
+
+	// 선택지 고유 번호 확인
+	if (CurrentUpgradeOffer.OfferId != InOfferId)
+	{
+		return false;
+	}
+
+	// 선택한 배열 인덱스 확인
+	if (!CurrentUpgradeOffer.OptionIds.IsValidIndex(InOptionIndex))
+	{
+		return false;
+	}
+
+	// 선택한 강화 ID 가져오기
+	const FName SelectedUpgradeId =
+		CurrentUpgradeOffer.OptionIds[InOptionIndex];
+
+	if (SelectedUpgradeId.IsNone())
+	{
+		return false;
+	}
+
+	// TODO: 추후 실제 강화 효과 적용 및 성공 여부 확인
+
+	UE_LOG(LogTFDClone, Display,
+		TEXT("[Progression] 강화 선택 완료 | OfferId: %d | Upgrade: %s"),
+		InOfferId,
+		*SelectedUpgradeId.ToString());
+
+	// 남은 강화 선택 횟수 차감
+	--CurrentUpgradeOffer.PendingUpgradeCount;
+
+	// 현재 선택지 초기화
+	CurrentUpgradeOffer.OfferId = 0;
+	CurrentUpgradeOffer.OptionIds.Reset();
+
+	// 남은 선택 기회가 있다면 다음 선택 시작
+	TryStartNextUpgradeOffer();
+
+	// 최종 변경 상태 전달
+	OnUpgradeOfferChanged.Broadcast(CurrentUpgradeOffer);
+
+	return true;
+}
