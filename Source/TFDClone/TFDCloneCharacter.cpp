@@ -30,6 +30,7 @@
 #include "AbilitySystem/Attributes/TFDProgressionSet.h"
 #include "AbilitySystem/Effects/TFDExpEffect.h"
 #include "AbilitySystem/TFDGameplayTags.h"
+#include "AbilitySystem/Abilities/TFDGameplayAbility.h"
 
 
 
@@ -207,6 +208,7 @@ void ATFDCloneCharacter::PossessedBy(AController* NewController)
 
 	// 서버: 컨트롤러가 빙의한 시점에 PlayerState가 확정된다
 	InitAbilitySystem();
+	GiveStartupAbilities();
 }
 
 void ATFDCloneCharacter::OnRep_PlayerState()
@@ -245,6 +247,23 @@ void ATFDCloneCharacter::InitAbilitySystem()
 	MoveSpeedChangedHandle = ASC->GetGameplayAttributeValueChangeDelegate(UTFDCombatSet::GetMoveSpeedAttribute())
 		.AddUObject(this, &ATFDCloneCharacter::OnMoveSpeedChanged);
 	GetCharacterMovement()->MaxWalkSpeed = ASC->GetNumericAttribute(UTFDCombatSet::GetMoveSpeedAttribute());
+}
+
+void ATFDCloneCharacter::GiveStartupAbilities()
+{
+	if (!HasAuthority() || !AbilitySystemComponent)
+	{
+		return;
+	}
+	for (const TSubclassOf<UTFDGameplayAbility>& AbilityClass : StartupAbilities)
+	{
+		if (!AbilityClass || AbilitySystemComponent->FindAbilitySpecFromClass(AbilityClass))
+		{
+			continue;
+		}
+		AbilitySystemComponent->GiveAbility(FGameplayAbilitySpec(AbilityClass, 1));
+	}
+	
 }
 
 void ATFDCloneCharacter::OnMoveSpeedChanged(const FOnAttributeChangeData& Data)
@@ -396,7 +415,25 @@ void ATFDCloneCharacter::StopPrimaryAttack()
 // 스킬 입력 확인
 void ATFDCloneCharacter::HandleSkillPressed(FGameplayTag SlotTag)
 {
-	UE_LOG(LogTFDClone, Log,TEXT("[SkillInput] %s | %s"), *GetClass()->GetName(), *SlotTag.ToString());
+	if (!AbilitySystemComponent)
+	{
+		return;
+	}
+
+	for (const FGameplayAbilitySpec& Spec : AbilitySystemComponent->GetActivatableAbilities())
+	{
+		const UTFDGameplayAbility* Ability = Cast<UTFDGameplayAbility>(Spec.Ability);
+		if (!Ability || Ability->GetInputTag() != SlotTag)
+		{
+			continue;
+		}
+
+		const bool bActivated = AbilitySystemComponent->TryActivateAbility(Spec.Handle);
+		UE_LOG(LogTFDClone, Log, TEXT("[SkillInput] %s | %s"), *SlotTag.ToString(), bActivated ? TEXT("발동") : TEXT("실패"));
+		return;
+	}
+
+	UE_LOG(LogTFDClone, Log, TEXT("[SkillInput] %s | 등록된 스킬 없음"), *SlotTag.ToString());
 }
 
 void ATFDCloneCharacter::TryFirePrimaryHitscan(const FVector& AimDirection)

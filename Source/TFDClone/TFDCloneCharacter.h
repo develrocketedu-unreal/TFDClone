@@ -15,6 +15,7 @@ class UCameraComponent;
 class UInputAction;
 class UTFDAbilitySystemComponent;
 class ATFDEnemyBase;
+class UTFDGameplayAbility;
 struct FInputActionValue;
 struct FOnAttributeChangeData;
 
@@ -78,6 +79,9 @@ protected:
 
 	UPROPERTY(EditDefaultsOnly, Category="Input|Skills")
 	TObjectPtr<UInputAction> Skill3Action;
+	
+	UPROPERTY(EditDefaultsOnly, Category="Skills")
+	TArray<TSubclassOf<UTFDGameplayAbility>> StartupAbilities;
 
 public:
 
@@ -106,6 +110,7 @@ protected:
 	void TestExp25();
 
 	void InitAbilitySystem();
+	void GiveStartupAbilities();
 	void OnMoveSpeedChanged(const FOnAttributeChangeData& Data);
 
 public:
