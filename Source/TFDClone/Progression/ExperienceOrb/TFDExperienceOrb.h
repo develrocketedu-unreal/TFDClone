@@ -3,6 +3,8 @@
 #include "CoreMinimal.h"
 #include "Engine/NetSerialization.h"
 #include "GameFramework/Actor.h"
+#include "Engine/TimerHandle.h"
+#include "Progression/ExperienceOrb/TFDExperienceOrbAttraction.h"
 #include "TFDExperienceOrb.generated.h"
 
 class USphereComponent;
@@ -34,6 +36,9 @@ struct FTFDExperienceOrbData
 
 	UPROPERTY()
 	int32 ActivationId = 0;
+
+	UPROPERTY()
+	FTFDExperienceOrbAttraction Attraction;
 };
 
 /** 활성화와 반환은 서버가 결정한다. 경험치 계산은 기존 성장 컴포넌트가 담당한다. */
@@ -65,8 +70,14 @@ public:
 
 protected:
 	virtual void BeginPlay() override;
+	virtual void NotifyActorBeginOverlap(AActor* OtherActor) override;
+	virtual void NotifyActorEndOverlap(AActor* OtherActor) override;
 
 private:
+#if WITH_DEV_AUTOMATION_TESTS
+	friend class FTFDExperienceOrbCollectionTest;
+#endif
+
 	UPROPERTY(VisibleAnywhere, Category="TFD|ExperienceOrb")
 	TObjectPtr<USphereComponent> PickupSphere;
 
@@ -83,5 +94,16 @@ private:
 	UFUNCTION()
 	void OnRep_OrbData();
 
+	UPROPERTY(EditDefaultsOnly, Category="TFD|ExperienceOrb", meta=(ClampMin="0.01", Units="s"))
+	float AttractionDuration = 0.25f;
+
+	FTimerHandle AttractionTimer;
+
+	/** 지급에 실패한 캐릭터만 범위를 벗어날 때까지 제외한다. 서버에서만 사용한다. */
+	TArray<TWeakObjectPtr<AActor>> FailedRecipients;
+
 	void ApplyOrbState();
+	void UpdateAttraction(int32 ExpectedActivationId);
+	void TryCollectOrb(int32 ExpectedActivationId);
+	void ReturnToWaiting();
 };
