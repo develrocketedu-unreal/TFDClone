@@ -13,6 +13,10 @@
 #include "Animation/AnimMontage.h"
 #include "Engine/World.h"
 #include "TimerManager.h"
+#include "Components/DecalComponent.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "NiagaraComponent.h"
+#include "NiagaraSystem.h"
 
 ATFDEnemyBase::ATFDEnemyBase()
 {
@@ -43,6 +47,21 @@ ATFDEnemyBase::ATFDEnemyBase()
 	GetMesh()->bDisableClothSimulation = true;
 	GetMesh()->bEnableUpdateRateOptimizations = true;
 	GetMesh()->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::OnlyTickMontagesWhenNotRendered;
+	
+	/*
+	공격 예고 장판: 바닥을 향해 쏘는 데칼
+	*/
+	TelegraphDecal = CreateDefaultSubobject<UDecalComponent>(TEXT("TelegraphDecal"));
+	TelegraphDecal->SetupAttachment(GetCapsuleComponent());
+	TelegraphDecal->SetRelativeRotation(FRotator(-90.f, 0.f, 0.f));
+	TelegraphDecal->SetUsingAbsoluteScale(true);
+	TelegraphDecal->SetVisibility(false);
+	GetMesh()->bReceivesDecals = false;
+	
+	TelegraphRing = CreateDefaultSubobject<UNiagaraComponent>(TEXT("TelegraphRing"));
+	TelegraphRing->SetupAttachment(GetCapsuleComponent());
+	TelegraphRing->SetUsingAbsoluteScale(true);
+	TelegraphRing->bAutoActivate = false;
 }
 
 void ATFDEnemyBase::BeginPlay()
@@ -67,6 +86,30 @@ void ATFDEnemyBase::BeginPlay()
 	
 	AbilitySystemComponent->GetGameplayAttributeValueChangeDelegate(UTFDCombatSet::GetHealthAttribute()).AddUObject(this, &ATFDEnemyBase::OnHealthChanged);
 	
+	/*
+	공격 예고 장판 크기를 타격 판정에 맞추고, 적마다 따로 쓸 머티리얼 생성
+	*/
+	if (TelegraphDecalMaterial)
+	{
+		const float Radius = GetAttackHitRadius();
+		TelegraphDecal->DecalSize = FVector(30.f, Radius, Radius);
+		TelegraphDecal->SetRelativeLocation(
+			FVector(0.f, 0.f, -GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight()));
+		TelegraphDecal->SetDecalMaterial(TelegraphDecalMaterial);
+		TelegraphMID = TelegraphDecal->CreateDynamicMaterialInstance();
+	}
+	
+	/*
+	테두리도 같은 반지름에 맞춤
+	*/
+	if (TelegraphRingSystem)
+	{
+		TelegraphRing->SetRelativeLocation(
+			FVector(0.f, 0.f, -GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight()));
+		TelegraphRing->SetAsset(TelegraphRingSystem);
+		TelegraphRing->SetVariableFloat(TEXT("User._Size"), GetAttackHitRadius() * TelegraphRingSizePerCm);
+	}
+
 	/*
 	DEBUG
 	*/
@@ -176,7 +219,7 @@ void ATFDEnemyBase::ApplyAttackDamage()
 	공격중 빗나감
 	*/
 	const float Dist = FVector::Dist2D(GetActorLocation(), Target->GetActorLocation());
-	if (Dist > AttackRange + 50.f)
+	if (Dist > GetAttackHitRadius())
 	{
 		return;
 	}
@@ -206,10 +249,12 @@ void ATFDEnemyBase::MulticastPlayAttack_Implementation()
 	{
 		PlayAnimMontage(AttackMontage);
 	}
+	StartTelegraph();
 }
 
 void ATFDEnemyBase::MulticastPlayDeath_Implementation()
 {
+	StopTelegraph();
 	StopAnimMontage();
 	GetCharacterMovement()->StopMovementImmediately();
 	GetCharacterMovement()->DisableMovement();
@@ -240,4 +285,46 @@ void ATFDEnemyBase::OnHealthChanged(const FOnAttributeChangeData& Data)
 void ATFDEnemyBase::ClearHitFlash()
 {
 	GetMesh()->SetOverlayMaterial(nullptr);
+}
+
+void ATFDEnemyBase::StartTelegraph()
+{
+	if (!TelegraphMID)
+	{
+		return;
+	}
+	TelegraphElapsed = 0.f;
+	bTelegraphActive = true;
+	TelegraphMID->SetScalarParameterValue(TEXT("Progress"), 0.f);
+	TelegraphDecal->SetVisibility(true);
+	
+	if (TelegraphRingSystem)
+	{
+		TelegraphRing->Activate(true);
+	}
+}
+
+void ATFDEnemyBase::StopTelegraph()
+{
+	bTelegraphActive = false;
+	TelegraphDecal->SetVisibility(false);
+	TelegraphRing->DeactivateImmediate();
+}
+
+void ATFDEnemyBase::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+
+	if (!bTelegraphActive)
+	{
+		return;
+	}
+
+	TelegraphElapsed += DeltaSeconds;
+	if (TelegraphElapsed >= AttackHitDelay)
+	{
+		StopTelegraph();
+		return;
+	}
+	TelegraphMID->SetScalarParameterValue(TEXT("Progress"), TelegraphElapsed / AttackHitDelay);
 }

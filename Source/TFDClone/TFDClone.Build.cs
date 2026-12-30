@@ -20,6 +20,7 @@ public class TFDClone : ModuleRules
 			"UMG",
 			"Slate",
 			"SlateCore",
+			"Niagara",
 			// GAS
 			"GameplayAbilities",
 			"GameplayTags",
