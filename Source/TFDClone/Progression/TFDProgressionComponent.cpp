@@ -4,7 +4,7 @@
 #include "TFDProgressionComponent.h"
 
 #include "Engine/DataTable.h"
-#include "UObject/ConstructorHelpers.h"
+#include "Net/UnrealNetwork.h"
 #include "Progression/TFDUpgradeApplication.h"
 #include "Player/TFDPlayerState.h"
 #include "AbilitySystem/TFDAbilitySystemComponent.h"
@@ -16,6 +16,63 @@
 UTFDProgressionComponent::UTFDProgressionComponent()
 {
 	PrimaryComponentTick.bCanEverTick = false;
+	SetIsReplicatedByDefault(true);
+}
+
+void UTFDProgressionComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME_CONDITION(UTFDProgressionComponent, RunCoins, COND_OwnerOnly);
+	DOREPLIFETIME_CONDITION(UTFDProgressionComponent, CurrentUpgradeOffer, COND_OwnerOnly);
+}
+
+void UTFDProgressionComponent::OnRep_CurrentUpgradeOffer()
+{
+	NotifyUpgradeOfferChanged();
+}
+
+void UTFDProgressionComponent::NotifyUpgradeOfferChanged()
+{
+	// 서버와 소유 클라이언트에서만 기존 GAS 스킬 차단 조건을 활성화한다.
+	SetSelectingTagActive(IsSelectingUpgrade());
+	OnUpgradeOfferChanged.Broadcast(CurrentUpgradeOffer);
+}
+
+void UTFDProgressionComponent::SetSelectingTagActive(bool bActive)
+{
+	if (bHasSelectingTag == bActive)
+	{
+		return;
+	}
+	const ATFDPlayerState* PS = Cast<ATFDPlayerState>(GetOwner());
+	UTFDAbilitySystemComponent* ASC = IsValid(PS) ? PS->GetTFDAbilitySystemComponent() : nullptr;
+	if (!IsValid(ASC))
+	{
+		return;
+	}
+	bHasSelectingTag = bActive;
+	if (bActive)
+	{
+		ASC->AddLooseGameplayTag(TFDGameplayTags::State_SelectingUpgrade);
+	}
+	else
+	{
+		ASC->RemoveLooseGameplayTag(TFDGameplayTags::State_SelectingUpgrade);
+	}
+}
+
+void UTFDProgressionComponent::ServerSelectUpgrade_Implementation(int32 OfferId, int32 OptionIndex)
+{
+	if (!TryCompleteUpgradeSelection(OfferId, OptionIndex))
+	{
+		// 실패하면 복제할 변경이 없으므로 요청한 플레이어의 버튼 잠금을 직접 해제한다.
+		ClientRejectUpgrade(OfferId);
+	}
+}
+
+void UTFDProgressionComponent::ClientRejectUpgrade_Implementation(int32 OfferId)
+{
+	OnUpgradeRejected.Broadcast(OfferId);
 }
 
 bool UTFDProgressionComponent::GrantExp(float Amount)
@@ -90,6 +147,8 @@ void UTFDProgressionComponent::BeginPlay()
 
 void UTFDProgressionComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+	SetSelectingTagActive(false);
+
 	if (LevelUpHandle.IsValid())
 	{
 		ATFDPlayerState* PS = Cast<ATFDPlayerState>(GetOwner());
@@ -128,7 +187,7 @@ void UTFDProgressionComponent::HandleLevelUp(int32 NewLevel)
 	TryStartNextUpgradeOffer();
 
 	// 강화 선택 상태 변경 알림
-	OnUpgradeOfferChanged.Broadcast(CurrentUpgradeOffer);
+	NotifyUpgradeOfferChanged();
 
 	UE_LOG(LogTFDClone, Display,
 		TEXT("[Progression] %s 레벨업! Level: %d | Pending: %d | OfferId: %d"),
@@ -214,7 +273,7 @@ bool UTFDProgressionComponent::TryCompleteUpgradeSelection(
 	}
 
 	// 현재 강화 선택 진행 여부 확인
-	if (!IsSelectingUpgrade())
+	if (bApplyingUpgrade || !IsSelectingUpgrade())
 	{
 		return false;
 	}
@@ -244,9 +303,14 @@ bool UTFDProgressionComponent::TryCompleteUpgradeSelection(
 	UTFDAbilitySystemComponent* ASC =
 		PS->GetTFDAbilitySystemComponent();
 
-	// 스킬 강화 적용 및 성공 여부 확인
+	// 선택한 강화 또는 공통 보상 적용
+	TGuardValue<bool> ApplyingGuard(bApplyingUpgrade, true);
 	if (!IsValid(ASC) ||
-		!TFDUpgradeApplication::TryUpgradeSkill(*ASC, SelectedUpgradeId))
+		!TFDUpgradeApplication::TryApplyUpgrade(
+			*ASC,
+			SelectedUpgradeId,
+			CommonRewardTable.Get(),
+			RunCoins))
 	{
 		return false;
 	}
@@ -267,7 +331,7 @@ bool UTFDProgressionComponent::TryCompleteUpgradeSelection(
 	TryStartNextUpgradeOffer();
 
 	// 최종 변경 상태 전달
-	OnUpgradeOfferChanged.Broadcast(CurrentUpgradeOffer);
+	NotifyUpgradeOfferChanged();
 
 	return true;
 }

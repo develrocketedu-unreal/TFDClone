@@ -8,6 +8,7 @@
 #include "Blueprint/UserWidget.h"
 #include "TFDClone.h"
 #include "UI/Progression/TFDExperienceWidget.h"
+#include "UI/Progression/TFDUpgradeSelectionWidget.h"
 #include "Widgets/Input/SVirtualJoystick.h"
 
 void ATFDClonePlayerController::BeginPlay()
@@ -47,6 +48,20 @@ void ATFDClonePlayerController::BeginPlay()
 	}
 
 	CreateExperienceWidgetIfNeeded();
+
+	if (IsLocalPlayerController() && UpgradeSelectionClass && !IsValid(UpgradeSelection))
+	{
+		UpgradeSelection = CreateWidget<UTFDUpgradeSelectionWidget>(this, UpgradeSelectionClass);
+		if (IsValid(UpgradeSelection) && UpgradeSelection->AddToPlayerScreen(20))
+		{
+			UpgradeSelection->BindToPlayerState();
+		}
+		else
+		{
+			UE_LOG(LogTFDClone, Warning, TEXT("Could not display upgrade selection for %s."), *GetName());
+			UpgradeSelection = nullptr;
+		}
+	}
 }
 
 void ATFDClonePlayerController::SetupInputComponent()
@@ -107,10 +122,20 @@ void ATFDClonePlayerController::OnRep_PlayerState()
 	{
 		ExperienceWidget->BindToPlayerState();
 	}
+	if (IsLocalPlayerController() && IsValid(UpgradeSelection))
+	{
+		UpgradeSelection->BindToPlayerState();
+	}
 }
 
 void ATFDClonePlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+	if (IsValid(UpgradeSelection))
+	{
+		UpgradeSelection->RemoveFromParent();
+		UpgradeSelection = nullptr;
+	}
+
 	if (IsValid(ExperienceWidget))
 	{
 		ExperienceWidget->RemoveFromParent();

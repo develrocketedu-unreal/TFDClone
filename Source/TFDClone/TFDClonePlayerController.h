@@ -9,6 +9,7 @@
 class UInputMappingContext;
 class UUserWidget;
 class UTFDExperienceWidget;
+class UTFDUpgradeSelectionWidget;
 
 /**
  *  Basic PlayerController class for a third person game
@@ -52,6 +53,9 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "TFD|UI|Progression")
 	TSubclassOf<UTFDExperienceWidget> ExperienceWidgetClass;
 
+	UPROPERTY(EditDefaultsOnly, Category = "TFD|UI|Progression")
+	TSubclassOf<UTFDUpgradeSelectionWidget> UpgradeSelectionClass;
+
 	/** Gameplay initialization */
 	virtual void BeginPlay() override;
 
@@ -65,6 +69,9 @@ private:
 	/** 현재 로컬 플레이어의 경험치 위젯 인스턴스 */
 	UPROPERTY(Transient)
 	TObjectPtr<UTFDExperienceWidget> ExperienceWidget;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTFDUpgradeSelectionWidget> UpgradeSelection;
 
 	/** 로컬 플레이어의 경험치 위젯이 없을 때만 생성해 화면에 추가한다. */
 	void CreateExperienceWidgetIfNeeded();

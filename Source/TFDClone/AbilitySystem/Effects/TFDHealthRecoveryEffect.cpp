@@ -13,7 +13,7 @@ UTFDHealthRecoveryEffect::UTFDHealthRecoveryEffect()
 	FGameplayModifierInfo& Recovery = Modifiers.AddDefaulted_GetRef();
 	Recovery.Attribute = UTFDCombatSet::GetHealthAttribute();
 	Recovery.ModifierOp = EGameplayModOp::AddBase;
-	Recovery.ModifierMagnitude = FGameplayEffectModifierMagnitude(FScalableFloat(30.f));
+	Recovery.ModifierMagnitude = FGameplayEffectModifierMagnitude(FScalableFloat(RecoveryAmount));
 }
 
 bool UTFDHealthRecoveryEffect::TryApplyToSelf(UAbilitySystemComponent& ASC) const

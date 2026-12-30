@@ -25,6 +25,7 @@ class UDataTable;
 - 강화 선택 완료
 */
 DECLARE_MULTICAST_DELEGATE_OneParam(FTFDUpgradeOfferChangedDelegate, const FTFDUpgradeOffer&);
+DECLARE_MULTICAST_DELEGATE_OneParam(FTFDUpgradeRejectedDelegate, int32);
 
 UCLASS(BlueprintType, ClassGroup = (TFD))
 class TFDCLONE_API UTFDProgressionComponent : public UActorComponent
@@ -33,6 +34,12 @@ class TFDCLONE_API UTFDProgressionComponent : public UActorComponent
 
 public:
 	UTFDProgressionComponent();
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+
+	const UDataTable* GetCommonRewardTable() const { return CommonRewardTable.Get(); }
+
+	UFUNCTION(BlueprintPure, Category="TFD|Progression")
+	int32 GetRunCoins() const { return RunCoins; }
 	
 	/*
 	경험치 지급
@@ -70,6 +77,11 @@ public:
 	
 	// 강화 선택 상태 변경 알림
 	FTFDUpgradeOfferChangedDelegate OnUpgradeOfferChanged;
+	FTFDUpgradeRejectedDelegate OnUpgradeRejected;
+
+	// 같은 보상도 카드 인덱스로 구분한다. 보상 ID와 수량은 서버가 정한다.
+	UFUNCTION(Server, Reliable)
+	void ServerSelectUpgrade(int32 OfferId, int32 OptionIndex);
 
 protected:
 	virtual void BeginPlay() override;
@@ -92,8 +104,24 @@ private:
 	FDelegateHandle LevelUpHandle;
 
 	// 현재 플레이어의 강화 선택 정보
-	UPROPERTY(Transient)
+	UPROPERTY(Transient, ReplicatedUsing=OnRep_CurrentUpgradeOffer)
 	FTFDUpgradeOffer CurrentUpgradeOffer;
+
+	UPROPERTY(Transient, Replicated)
+	int32 RunCoins = 0;
+
+	UFUNCTION()
+	void OnRep_CurrentUpgradeOffer();
+
+	void NotifyUpgradeOfferChanged();
+	void SetSelectingTagActive(bool bActive);
+	bool bHasSelectingTag = false;
+
+	UFUNCTION(Client, Reliable)
+	void ClientRejectUpgrade(int32 OfferId);
+
+	// GAS 콜백 안에서 같은 선택을 다시 처리하는 것을 방지한다.
+	bool bApplyingUpgrade = false;
 	
 	// 마지막으로 발급한 강화 선택지 번호
 	int32 LastIssuedOfferId = 0;

@@ -1,11 +1,77 @@
 #include "Progression/TFDUpgradeApplication.h"
 
 #include "AbilitySystem/Abilities/TFDGameplayAbility.h"
+#include "AbilitySystem/Effects/TFDHealthRecoveryEffect.h"
 #include "AbilitySystemComponent.h"
 #include "GameFramework/Actor.h"
 #include "GameplayAbilitySpec.h"
+#include "Progression/TFDCommonRewardData.h"
 #include "Progression/TFDUpgradeOptions.h"
 #include "TFDClone.h"
+
+bool TFDUpgradeApplication::TryApplyUpgrade(UAbilitySystemComponent& ASC, FName OptionId,
+	const UDataTable* CommonRewardTable, int32& InOutRunCoins)
+{
+	const AActor* Owner = ASC.GetOwnerActor();
+	if (!IsValid(Owner) || !Owner->HasAuthority())
+	{
+		return false;
+	}
+
+	// 체력 회복 카드
+	if (OptionId == TFDUpgradeOptions::HealthRecoveryId)
+	{
+		// 공통 보상 데이터 조회
+		const FTFDCommonRewardRow* Row =
+			TFDUpgradeOptions::FindCommonRewardRow(
+				CommonRewardTable,
+				OptionId
+			);
+
+		// 데이터 유효성 확인
+		if (!Row || !Row->RewardEffect)
+		{
+			UE_LOG(LogTFDClone, Warning,
+				TEXT("[Progression] 체력 회복 보상 데이터 또는 GE가 없습니다."));
+
+			return false;
+		}
+
+		// 체력 회복 GameplayEffect 가져오기
+		const UTFDHealthRecoveryEffect* Effect =
+			Cast<UTFDHealthRecoveryEffect>(
+				Row->RewardEffect.GetDefaultObject()
+			);
+
+		// GameplayEffect 유효성 확인
+		if (!IsValid(Effect))
+		{
+			UE_LOG(LogTFDClone, Warning,
+				TEXT("[Progression] 체력 회복 GE 설정이 올바르지 않습니다."));
+
+			return false;
+		}
+
+		// 체력 회복 적용
+		return Effect->TryApplyToSelf(ASC);
+	}
+
+	// 코인 획득 카드
+	if (OptionId == TFDUpgradeOptions::CoinId)
+	{
+		if (!TFDUpgradeOptions::FindCommonRewardRow(CommonRewardTable, OptionId)
+			|| InOutRunCoins > MAX_int32 - CoinRewardAmount)
+		{
+			return false;
+		}
+
+		InOutRunCoins += CoinRewardAmount;
+		return true;
+	}
+
+	// 스킬 강화 카드
+	return TryUpgradeSkill(ASC, OptionId);
+}
 
 bool TFDUpgradeApplication::TryUpgradeSkill(UAbilitySystemComponent& ASC, FName OptionId)
 {
