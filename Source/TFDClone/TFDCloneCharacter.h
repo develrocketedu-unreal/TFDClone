@@ -8,6 +8,7 @@
 #include "AbilitySystemInterface.h"
 #include "GameplayTagContainer.h"
 #include "Engine/TimerHandle.h"
+#include "Engine/NetSerialization.h"
 #include "TFDCloneCharacter.generated.h"
 
 class USpringArmComponent;
@@ -116,6 +117,13 @@ protected:
 public:
 
 	virtual UAbilitySystemComponent* GetAbilitySystemComponent() const override;
+	
+	FVector GetPrimaryShotDirection() const {return PrimaryShotDirection;}
+	bool TracePrimary(FHitResult& Hit, const FVector& Start, const FVector& End) const;
+	
+	UFUNCTION(Client, Unreliable)
+	void ClientDrawPrimary(FVector_NetQuantize Start,FVector_NetQuantize Stop, bool bHit, bool bEnemy);
+	
 
 private:
 
@@ -163,11 +171,22 @@ private:
 	가장 가까운 적 탐색
 	*/
 	ATFDEnemyBase* FindNearestEnemy() const;
+	
+	/*
+	현재 기본공격 조준 방향
+	*/
+	FVector PrimaryShotDirection = FVector::ZeroVector;
 
 	/*
-	기본 공격 및 자동조준 공통 충돌 검사
+	서버의 다음 공격 가능 시간
 	*/
-	bool TracePrimary(FHitResult& Hit,const FVector& Start, const FVector& End) const;
+	double NextServerShotTime = 0.0;
+
+	/*
+	서버에 기본공격 요청
+	*/
+	UFUNCTION(Server, Unreliable)
+	void ServerTryPrimary(FVector_NetQuantizeNormal AimDirection);
 
 protected:
 
@@ -188,9 +207,9 @@ protected:
 	double NextPrimaryFireTime = 0.0;
 
 	/*
-	기본 공격 히트스캔
+	기본공격 요청
 	*/
-	void TryFirePrimaryHitscan(const FVector& AimDirection);
+	void RequestPrimaryShot(const FVector& AimDirection);
 
 	/*
 	마우스 조준 방향 갱신

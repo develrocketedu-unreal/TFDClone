@@ -330,7 +330,7 @@ void ATFDCloneCharacter::UpdatePrimaryAim()
 		if (!Direction.IsNearlyZero())
 		{
 			PC->SetControlRotation(Direction.Rotation());
-			TryFirePrimaryHitscan(Direction);
+			RequestPrimaryShot(Direction);
 
 			return;
 		}
@@ -394,7 +394,7 @@ void ATFDCloneCharacter::UpdatePrimaryAim()
 	/*
 	8. 기본 공격 히트스캔
 	*/
-	TryFirePrimaryHitscan(AimDirection);
+	RequestPrimaryShot(AimDirection);
 
 	/*
 	9. 조준 위치 표시
@@ -436,74 +436,146 @@ void ATFDCloneCharacter::HandleSkillPressed(FGameplayTag SlotTag)
 	UE_LOG(LogTFDClone, Log, TEXT("[SkillInput] %s | 등록된 스킬 없음"), *SlotTag.ToString());
 }
 
-void ATFDCloneCharacter::TryFirePrimaryHitscan(const FVector& AimDirection)
+/*
+기본공격 요청
+*/
+void ATFDCloneCharacter::RequestPrimaryShot(const FVector& AimDirection)
 {
-	UWorld* World = GetWorld();
+    /*
+    1. 입력 및 로컬 플레이어 확인
+    */
+    if (!bPrimaryHeld ||
+        !IsLocallyControlled() ||
+        !AbilitySystemComponent ||
+        !GetWorld())
+    {
+        return;
+    }
 
-	if (!World || !AbilitySystemComponent)
-	{
-		return;
-	}
+    /*
+    2. 다음 공격 가능 시간 확인
+    */
+    const double Now = GetWorld()->GetTimeSeconds();
 
-	/*
-	공격 가능 시간 확인
-	*/
-	const double Now = World->GetTimeSeconds();
+    if (Now < NextPrimaryFireTime ||
+        AimDirection.ContainsNaN())
+    {
+        return;
+    }
 
-	if (Now < NextPrimaryFireTime)
-	{
-		return;
-	}
+    /*
+    3. 조준 방향 계산
+    */
+    const FVector Direction =AimDirection.GetSafeNormal2D();
 
-	/*
-	GAS에서 현재 사거리와 공격 속도 가져오기
-	*/
-	const float Range = AbilitySystemComponent->GetNumericAttribute(UTFDCombatSet::GetAttackRangeAttribute());
+    /*
+    4. 공격속도 가져오기
+    */
+    const float Rate =AbilitySystemComponent->GetNumericAttribute(UTFDCombatSet::GetAttackSpeedAttribute());
 
-	const float Rate = AbilitySystemComponent->GetNumericAttribute(UTFDCombatSet::GetAttackSpeedAttribute());
+    if (Direction.IsNearlyZero() ||
+        !FMath::IsFinite(Rate) ||
+        Rate <= 0.f)
+    {
+        return;
+    }
 
-	if (Range <= 0.f || Rate <= 0.f)
-	{
-		return;
-	}
+    /*
+    5. 다음 공격 가능 시간 계산
+    */
+    NextPrimaryFireTime = Now + 1.0 / Rate;
 
-	/*
-	다음 공격 가능 시간 계산
-	*/
-	NextPrimaryFireTime = Now + 1.0 / Rate;
+    /*
+    6. 서버에 조준 방향 전달
+    */
+    ServerTryPrimary(FVector_NetQuantizeNormal(Direction));
+}
 
-	/*
-	발사 시작점과 끝점 계산
-	*/
-	const FVector Start = GetActorLocation();
-	const FVector End = Start + AimDirection * Range;
-	
-	/*
-	히트스캔 충돌 검사
-	*/
-	FHitResult Hit;
-	const bool bHit = TracePrimary(Hit, Start, End);
+/*
+서버 기본공격 처리
+*/
+void ATFDCloneCharacter::ServerTryPrimary_Implementation(FVector_NetQuantizeNormal AimDirection)
+{
+    UAbilitySystemComponent* ASC = AbilitySystemComponent.Get();
 
-	/*
-	적 명중 여부 확인
-	*/
-	ATFDEnemyBase* Enemy = Cast<ATFDEnemyBase>(Hit.GetActor());
+    /*
+    1. 공격자 유효성 검사
+    */
+    if (!IsValid(ASC) ||
+        ASC->GetAvatarActor() != this ||
+        !IsPlayerControlled() ||
+        !GetWorld() ||
+        AimDirection.ContainsNaN())
+    {
+        return;
+    }
 
-	const FVector Stop = bHit ? Hit.ImpactPoint : End;
-	
-	
-	//빨간색: 최대거리까지 충돌 없음, 주황색: 벽 등 다른 물체 충돌, 초록색: 적 명중
-	const FColor Color = Enemy ? FColor::Green : (bHit ? FColor::Orange : FColor::Red);
+    /*
+    2. 조준 방향 및 생존 여부 확인
+    */
+    const FVector Direction =AimDirection.GetSafeNormal2D();
 
-	/*
-	디버그 라인 출력
-	*/
-	DrawDebugLine(World, Start, Stop, Color, false, 0.1f, 0, 3.f);
+    if (Direction.IsNearlyZero() ||
+        ASC->GetNumericAttribute(UTFDCombatSet::GetHealthAttribute()) <= 0.f)
+    {
+        return;
+    }
 
-	/*
-	피격 대상과 거리 로그 출력
-	*/
-	UE_LOG(LogTFDClone, Log,TEXT("[Primary] %s | %.0f cm"), *GetNameSafe(Hit.GetActor()), FVector::Dist(Start, Stop));
+    /*
+    3. 강화 선택 중 공격 방지
+    */
+    const ATFDPlayerState* PS =GetPlayerState<ATFDPlayerState>();
+
+    if (!PS ||
+        (PS->GetProgressionComponent() &&
+         PS->GetProgressionComponent()->IsSelectingUpgrade()))
+    {
+        return;
+    }
+
+    /*
+    4. 서버 기준 공격속도 확인
+    */
+    const double Now = GetWorld()->GetTimeSeconds();
+
+    const float Rate =ASC->GetNumericAttribute(UTFDCombatSet::GetAttackSpeedAttribute());
+
+    if (!FMath::IsFinite(Rate) || Rate <= 0.f)
+    {
+        return;
+    }
+
+    const double Interval = 1.0 / Rate;
+
+    /*
+    네트워크 도착 시간 오차 허용
+    */
+    if (Now + FMath::Min(0.03, Interval * 0.2)< NextServerShotTime)
+    {
+        return;
+    }
+
+    NextServerShotTime =FMath::Max(Now, NextServerShotTime) + Interval;
+
+    /*
+    5. GA에서 사용할 조준 방향 임시 저장
+    */
+    TGuardValue<FVector> ShotDirection(PrimaryShotDirection,Direction);
+
+    /*
+    6. 기본공격 GameplayTag 전달
+    */
+    HandleSkillPressed(TFDGameplayTags::Input_Ability_Primary);
+}
+
+/*
+기본공격 디버그 라인 출력
+*/
+void ATFDCloneCharacter::ClientDrawPrimary_Implementation(FVector_NetQuantize Start,FVector_NetQuantize Stop,bool bHit,bool bEnemy)
+{
+    const FColor Color = bEnemy ? FColor::Green: (bHit ? FColor::Orange : FColor::Red);
+
+    DrawDebugLine(GetWorld(),Start,Stop,Color,false,0.1f,0,3.f);
 }
 
 void ATFDCloneCharacter::UpdateAimRotationMode()
