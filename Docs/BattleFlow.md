@@ -10,6 +10,31 @@
 4. World Settings의 GameMode Override 또는 프로젝트 기본 GameMode가 `TFDCloneGameMode` 파생 클래스인지 확인한다. 기존 `BP_ThirdPersonGameMode`가 해당 부모를 사용한다면 그대로 쓴다. 플레이어 Pawn/Controller 설정을 유지한다.
 5. 맵을 저장하고 Standalone 또는 Listen Server 방식으로 PIE를 실행한다. 플레이어를 직접 조작할 수 있는지 확인한다.
 
+## 영역에 진입하여 전투 시작 (테스트용 GameMode 불필요)
+
+`ATFDBattleStartTrigger`는 플레이어가 박스 영역에 들어왔을 때 서버의 `StartBattle()`을 호출한다. 별도 블루프린트 노드는 필요 없다. 테스트용 `BP_EnemySpawnTestGameMode` 대신 기존 `BP_ThirdPersonGameMode`를 사용할 수 있다. 단, 엔진 기본 `GameModeBase`나 무관한 GameMode에서는 동작하지 않으며 `TFDCloneGameMode` 상속이 필요하다.
+
+1. 에디터 종료 후 Editor 타깃으로 일반 빌드한다. 새 C++ 액터 클래스가 추가되었다.
+2. 통합 테스트 맵의 GameMode Override를 `BP_ThirdPersonGameMode`로 지정한다. 프로젝트 기본 GameMode가 이것이라면 None으로 두어도 된다. 팀원 맵이 다른 GameMode를 사용한다면 플레이어 설정과 부모 클래스를 먼저 확인한다.
+3. 해당 GameMode의 `Auto Start Battle For Testing`을 끈다. Director의 `Auto Start`도 끈다. 두 자동 시작 기능이 꺼져 있어야 진입 전까지 대기한다.
+4. `TFDEnemySpawnDirector`를 맵에 하나 배치하고 Spawn Profile을 지정한다. 프로필의 적 클래스와 NavMesh도 확인한다.
+5. 콘텐츠 브라우저의 C++ Classes → TFDClone → Spawning에서 **TFDBattleStartTrigger**를 맵으로 드래그한다. 일반 Trigger Box가 아닌 이 C++ 클래스를 배치한다.
+6. TriggerBox 컴포넌트의 Box Extent 또는 액터 Scale로 영역을 조정한다. 박스가 플레이어 캡슐 높이와 겹쳐야 한다. 진입 테스트를 위해 Player Start는 영역 밖에 둔다. 영역은 실행 중 기본적으로 보이지 않는다.
+7. 저장 후 플레이하고 박스 영역으로 이동한다. 그때부터 생존 시간과 적 스폰이 시작된다. 생성 위치는 기존 프로필대로 플레이어 주변이며, 박스 위치가 적 생성 위치가 되는 것은 아니다.
+
+플레이어 캡슐은 Pawn 충돌 채널, Query 충돌, Generate Overlap Events를 사용하고 트리거의 WorldDynamic 채널을 무시하지 않아야 한다. 기본 설정을 변경한 캐릭터에서는 이 항목을 확인한다.
+
+동작 규약:
+
+- 서버에서만 실행한다. 호스트와 클라이언트 중 생존 플레이어 한 명이 들어오면 파티 전투를 시작한다. 전원 준비/전원 진입 조건은 아니다.
+- 적, 관전 Pawn, 사망 태그가 있는 플레이어는 시작시키지 않는다.
+- 겹침 이벤트와 0.25초 확인 타이머를 사용한다. 영역 안에서 시작하거나 Possess가 늦게 완료돼도 영역 안에 남아 있으면 시작할 수 있다.
+- 영역을 나가도 중단하지 않는다. 시작 후 타이머와 트리거 충돌을 해제하며 재진입/전투 종료 후 재시작하지 않는다.
+- 잘못된 GameMode, Director 누락/중복, 프로필 오류 등으로 시작에 실패하면 반복 호출하지 않고 `LogTFDBattleTrigger`에 안내를 남긴다. 설정을 수정하고 PIE를 다시 실행한다. GameMode가 Waiting이면 콘솔 수동 시작도 가능하다.
+- 나중에 정식 준비 시스템으로 전환할 때는 맵의 트리거를 제거하고 준비 완료 코드에서 기존 `StartBattle()`을 호출한다.
+
+검증 순서: 영역 밖에서 Waiting 유지 → 진입 시 InProgress/스폰 시작 → 재진입 시 시간 초기화 없음 → 중단/완료 후 재진입해도 재시작 없음. 2인 실행에서는 클라이언트 플레이어가 먼저 진입해도 서버에서 한 번만 생성되는지 확인한다. 아직 트리거 빌드 및 PIE 실행 검증은 수행하지 않았다.
+
 ## 테스트용 자동 시작
 
 GameMode에 `Auto Start Battle For Testing` 옵션을 추가했다. 기본값은 꺼짐이며 Shipping 빌드에서는 무시한다. 활성화하면 0.25초마다 Director와 플레이어 준비 여부를 확인하고 기존 `StartBattle()`을 한 번 호출한다. **한 명의 조작 가능한 생존 플레이어**를 확인하는 테스트 기능이며 전원 준비 확인 기능은 아니다.
@@ -28,7 +53,7 @@ GameMode에 `Auto Start Battle For Testing` 옵션을 추가했다. 기본값은
 
 ## 콘솔 테스트 (테스트용 자동 시작 옵션 OFF)
 
-게임 화면을 클릭한 뒤 콘솔 키(기본 `~`)로 콘솔을 연다. 아래 명령은 개발 빌드 전용이며 클라이언트 화면에서는 실행을 거부한다. 에디터 Output Log의 월드와 혼동하지 않도록 게임 화면 콘솔에서 실행한다.
+콘솔만으로 시작을 테스트할 때는 시작 트리거를 배치하지 않거나 영역 밖에서 진행한다. 게임 화면을 클릭한 뒤 콘솔 키(기본 `~`)로 콘솔을 연다. 아래 명령은 개발 빌드 전용이며 클라이언트 화면에서는 실행을 거부한다. 에디터 Output Log의 월드와 혼동하지 않도록 게임 화면 콘솔에서 실행한다.
 
 | 순서 | 명령 | 예상 결과 |
 | --- | --- | --- |

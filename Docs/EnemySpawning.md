@@ -10,6 +10,7 @@
 | --- | --- |
 | `Source/TFDClone/Spawning/TFDEnemySpawnProfile.h/.cpp` | 시간표, 적 클래스와 선택 가중치, 생성 거리, 설정 검증 |
 | `Source/TFDClone/Spawning/TFDEnemySpawnDirector.h/.cpp` | 서버 타이머, 수량 제한, 위치 탐색, 생성, 사망/제거 추적 |
+| `Source/TFDClone/Spawning/TFDBattleStartTrigger.h/.cpp` | 생존 플레이어의 영역 진입을 확인해 서버 GameMode에서 전투 시작 |
 | `Source/TFDClone/Spawning/Tests/` | 시간 경계, 잘못된 설정, 시작/중단과 중복 관리자 자동 테스트 |
 
 ## 스폰만 단독 테스트하기: 블루프린트 노드 불필요
