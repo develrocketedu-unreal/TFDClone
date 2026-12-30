@@ -7,11 +7,25 @@
 #include "InputMappingContext.h"
 #include "Blueprint/UserWidget.h"
 #include "TFDClone.h"
+#include "UI/Progression/TFDExperienceWidget.h"
 #include "Widgets/Input/SVirtualJoystick.h"
 
 void ATFDClonePlayerController::BeginPlay()
 {
 	Super::BeginPlay();
+	
+	if (IsLocalPlayerController() && !ShouldUseTouchControls())
+	{
+		SetShowMouseCursor(true);
+
+		FInputModeGameAndUI InputMode;
+
+		InputMode.SetHideCursorDuringCapture(false);
+
+		InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+
+		SetInputMode(InputMode);
+	}
 
 	// only spawn touch controls on local player controllers
 	if (IsLocalPlayerController() && ShouldUseTouchControls())
@@ -31,6 +45,8 @@ void ATFDClonePlayerController::BeginPlay()
 		}
 
 	}
+
+	CreateExperienceWidgetIfNeeded();
 }
 
 void ATFDClonePlayerController::SetupInputComponent()
@@ -64,4 +80,42 @@ bool ATFDClonePlayerController::ShouldUseTouchControls() const
 {
 	// are we on a mobile platform? Should we force touch?
 	return SVirtualJoystick::ShouldDisplayTouchInterface() || bForceTouchControls;
+}
+
+void ATFDClonePlayerController::CreateExperienceWidgetIfNeeded()
+{
+	if (!IsLocalPlayerController() || !ExperienceWidgetClass || IsValid(ExperienceWidget))
+	{
+		return;
+	}
+
+	// 화면에 추가될 때 위젯의 NativeConstruct()에서 PlayerState에 연결한다.
+	ExperienceWidget = CreateWidget<UTFDExperienceWidget>(this, ExperienceWidgetClass);
+	if (!IsValid(ExperienceWidget) || !ExperienceWidget->AddToPlayerScreen())
+	{
+		UE_LOG(LogTFDClone, Warning, TEXT("Could not display the experience widget for %s."), *GetName());
+		ExperienceWidget = nullptr;
+	}
+}
+
+void ATFDClonePlayerController::OnRep_PlayerState()
+{
+	Super::OnRep_PlayerState();
+
+	// 위젯보다 PlayerState가 늦게 도착하거나 교체되면 다시 연결한다.
+	if (IsLocalPlayerController() && IsValid(ExperienceWidget))
+	{
+		ExperienceWidget->BindToPlayerState();
+	}
+}
+
+void ATFDClonePlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (IsValid(ExperienceWidget))
+	{
+		ExperienceWidget->RemoveFromParent();
+	}
+	ExperienceWidget = nullptr;
+
+	Super::EndPlay(EndPlayReason);
 }
