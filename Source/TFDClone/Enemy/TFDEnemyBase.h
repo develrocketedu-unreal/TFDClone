@@ -9,6 +9,8 @@
 
 class UDecalComponent;
 class UMaterialInstanceDynamic;
+class UNiagaraComponent;
+class UNiagaraSystem;
 class UTFDAbilitySystemComponent;
 class UTFDCombatSet;
 class ATFDEnemyBase;
@@ -137,6 +139,19 @@ protected:
 	
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInstanceDynamic> TelegraphMID;
+	
+	/*
+	장판 테두리 이펙트
+	*/
+	UPROPERTY(VisibleAnywhere, Category = "TFD|Telegraph")
+	TObjectPtr<UNiagaraComponent> TelegraphRing;
+	
+	UPROPERTY(EditDefaultsOnly, Category = "TFD|Telegraph")
+	TObjectPtr<UNiagaraSystem> TelegraphRingSystem;
+	
+	// 반지름 1cm당 이펙트의 _Size 값 (_Size 2.9 = 반지름 230)
+	UPROPERTY(EditDefaultsOnly, Category = "TFD|Telegraph")
+	float TelegraphRingSizePerCm = 2.9f / 230.f;
 	
 	bool bTelegraphActive = false;
 	float TelegraphElapsed = 0.f;

@@ -15,6 +15,8 @@
 #include "TimerManager.h"
 #include "Components/DecalComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "NiagaraComponent.h"
+#include "NiagaraSystem.h"
 
 ATFDEnemyBase::ATFDEnemyBase()
 {
@@ -55,6 +57,11 @@ ATFDEnemyBase::ATFDEnemyBase()
 	TelegraphDecal->SetUsingAbsoluteScale(true);
 	TelegraphDecal->SetVisibility(false);
 	GetMesh()->bReceivesDecals = false;
+	
+	TelegraphRing = CreateDefaultSubobject<UNiagaraComponent>(TEXT("TelegraphRing"));
+	TelegraphRing->SetupAttachment(GetCapsuleComponent());
+	TelegraphRing->SetUsingAbsoluteScale(true);
+	TelegraphRing->bAutoActivate = false;
 }
 
 void ATFDEnemyBase::BeginPlay()
@@ -90,6 +97,17 @@ void ATFDEnemyBase::BeginPlay()
 			FVector(0.f, 0.f, -GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight()));
 		TelegraphDecal->SetDecalMaterial(TelegraphDecalMaterial);
 		TelegraphMID = TelegraphDecal->CreateDynamicMaterialInstance();
+	}
+	
+	/*
+	테두리도 같은 반지름에 맞춤
+	*/
+	if (TelegraphRingSystem)
+	{
+		TelegraphRing->SetRelativeLocation(
+			FVector(0.f, 0.f, -GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight()));
+		TelegraphRing->SetAsset(TelegraphRingSystem);
+		TelegraphRing->SetVariableFloat(TEXT("User._Size"), GetAttackHitRadius() * TelegraphRingSizePerCm);
 	}
 
 	/*
@@ -279,12 +297,18 @@ void ATFDEnemyBase::StartTelegraph()
 	bTelegraphActive = true;
 	TelegraphMID->SetScalarParameterValue(TEXT("Progress"), 0.f);
 	TelegraphDecal->SetVisibility(true);
+	
+	if (TelegraphRingSystem)
+	{
+		TelegraphRing->Activate(true);
+	}
 }
 
 void ATFDEnemyBase::StopTelegraph()
 {
 	bTelegraphActive = false;
 	TelegraphDecal->SetVisibility(false);
+	TelegraphRing->DeactivateImmediate();
 }
 
 void ATFDEnemyBase::Tick(float DeltaSeconds)
