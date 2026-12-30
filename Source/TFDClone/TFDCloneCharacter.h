@@ -8,6 +8,7 @@
 #include "AbilitySystemInterface.h"
 #include "GameplayTagContainer.h"
 #include "Engine/TimerHandle.h"
+#include "Engine/NetSerialization.h"
 #include "TFDCloneCharacter.generated.h"
 
 class USpringArmComponent;
@@ -116,6 +117,19 @@ protected:
 public:
 
 	virtual UAbilitySystemComponent* GetAbilitySystemComponent() const override;
+	
+	/*
+	플레이어 사망 여부 확인
+	*/
+	UFUNCTION(BlueprintPure, Category="TFD|Death")
+	bool IsPlayerDead() const;
+	
+	FVector GetPrimaryShotDirection() const {return PrimaryShotDirection;}
+	bool TracePrimary(FHitResult& Hit, const FVector& Start, const FVector& End) const;
+	
+	UFUNCTION(Client, Unreliable)
+	void ClientDrawPrimary(FVector_NetQuantize Start,FVector_NetQuantize Stop, bool bHit, bool bEnemy);
+	
 
 private:
 
@@ -123,6 +137,28 @@ private:
 	TObjectPtr<UTFDAbilitySystemComponent> AbilitySystemComponent;
 
 	FDelegateHandle MoveSpeedChangedHandle;
+	
+	/*
+	사망 처리
+	*/
+
+	// 체력 소진 이벤트 핸들
+	FDelegateHandle OutOfHealthHandle;
+
+	// 사망 태그 변경 이벤트 핸들
+	FDelegateHandle DeadTagChangedHandle;
+
+	// 체력이 0이 되었을 때 서버에서 실행
+	void HandleOutOfHealth(AActor* Killer, float DamageAmount);
+
+	// 사망 태그 변경 감지
+	void OnDeadTagChanged(const FGameplayTag Tag, int32 NewCount);
+
+	// 사망 상태 적용
+	void EnterDeadState();
+
+	// GAS 관련 이벤트 바인딩 해제
+	void UnbindAbilitySystemEvents();
 	
 	/*
 	자동조준 타이머
@@ -163,11 +199,22 @@ private:
 	가장 가까운 적 탐색
 	*/
 	ATFDEnemyBase* FindNearestEnemy() const;
+	
+	/*
+	현재 기본공격 조준 방향
+	*/
+	FVector PrimaryShotDirection = FVector::ZeroVector;
 
 	/*
-	기본 공격 및 자동조준 공통 충돌 검사
+	서버의 다음 공격 가능 시간
 	*/
-	bool TracePrimary(FHitResult& Hit,const FVector& Start, const FVector& End) const;
+	double NextServerShotTime = 0.0;
+
+	/*
+	서버에 기본공격 요청
+	*/
+	UFUNCTION(Server, Unreliable)
+	void ServerTryPrimary(FVector_NetQuantizeNormal AimDirection);
 
 protected:
 
@@ -188,9 +235,9 @@ protected:
 	double NextPrimaryFireTime = 0.0;
 
 	/*
-	기본 공격 히트스캔
+	기본공격 요청
 	*/
-	void TryFirePrimaryHitscan(const FVector& AimDirection);
+	void RequestPrimaryShot(const FVector& AimDirection);
 
 	/*
 	마우스 조준 방향 갱신
