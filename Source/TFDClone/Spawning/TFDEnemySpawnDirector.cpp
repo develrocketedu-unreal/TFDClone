@@ -109,6 +109,11 @@ bool ATFDEnemySpawnDirector::StartSpawning()
 
 void ATFDEnemySpawnDirector::StopSpawning()
 {
+	StopSpawningInternal(false);
+}
+
+void ATFDEnemySpawnDirector::StopSpawningInternal(bool bSurvivalCompleted)
+{
 	if (!HasAuthority() || GetNetMode() == NM_Client || !bIsSpawning)
 	{
 		return;
@@ -118,6 +123,14 @@ void ATFDEnemySpawnDirector::StopSpawning()
 	++RunGeneration;
 	GetWorldTimerManager().ClearTimer(UpdateTimer);
 	ForceNetUpdate();
+	if (bSurvivalCompleted)
+	{
+		OnSurvivalFinished.Broadcast();
+	}
+	else
+	{
+		OnSpawningStopped.Broadcast();
+	}
 }
 
 float ATFDEnemySpawnDirector::GetServerTime() const
@@ -143,8 +156,7 @@ void ATFDEnemySpawnDirector::UpdateSpawning()
 	const float Elapsed = GetElapsedSeconds();
 	if (Elapsed >= SurvivalDuration)
 	{
-		StopSpawning();
-		OnSurvivalFinished.Broadcast();
+		StopSpawningInternal(true);
 		return;
 	}
 	const int32 PhaseIndex = ActiveProfile->FindPhaseIndex(Elapsed);
@@ -187,6 +199,20 @@ bool ATFDEnemySpawnDirector::IsEligibleSpawnAnchor(const APawn* Pawn) const
 	const IAbilitySystemInterface* AbilityOwner = Cast<IAbilitySystemInterface>(Pawn);
 	const UAbilitySystemComponent* ASC = AbilityOwner ? AbilityOwner->GetAbilitySystemComponent() : nullptr;
 	return !ASC || !ASC->HasMatchingGameplayTag(TFDGameplayTags::State_Dead);
+}
+
+bool ATFDEnemySpawnDirector::HasEligiblePlayers() const
+{
+	for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+	{
+		const APlayerController* Controller = It->Get();
+		if (IsValid(Controller) && !Controller->IsInState(NAME_Spectating)
+			&& IsEligibleSpawnAnchor(Controller->GetPawn()))
+		{
+			return true;
+		}
+	}
+	return false;
 }
 
 void ATFDEnemySpawnDirector::SpawnBatch(const FTFDSpawnPhase& Phase)

@@ -10,6 +10,7 @@ struct FTFDSpawnPhase;
 
 DECLARE_MULTICAST_DELEGATE_OneParam(FTFDEnemySpawned, ATFDEnemyBase*);
 DECLARE_MULTICAST_DELEGATE(FTFDSurvivalFinished);
+DECLARE_MULTICAST_DELEGATE(FTFDSpawningStopped);
 
 /** 서버에서만 적을 생성합니다. 추적/공격/사망 판정은 적 클래스의 책임입니다. */
 UCLASS()
@@ -53,9 +54,14 @@ public:
 	UFUNCTION(BlueprintPure, Category="Spawning")
 	int32 GetCurrentPhaseIndex() const { return CurrentPhaseIndex; }
 
+	// 시작 조건 검사에 사용합니다. 준비 완료/전멸 판정은 GameMode 측에서 결정합니다.
+	bool HasEligiblePlayers() const;
+
 	// C++ 이벤트. 서버에서만 발생하며 클라이언트에 멀티캐스트하지 않습니다.
 	FTFDEnemySpawned OnEnemySpawned;
 	FTFDSurvivalFinished OnSurvivalFinished;
+	// 수동/비정상 중단 알림. 생존 시간 완료 시에는 OnSurvivalFinished만 발생합니다.
+	FTFDSpawningStopped OnSpawningStopped;
 
 protected:
 	virtual void BeginPlay() override;
@@ -65,6 +71,7 @@ protected:
 	virtual bool IsEligibleSpawnAnchor(const APawn* Pawn) const;
 
 private:
+	void StopSpawningInternal(bool bSurvivalCompleted);
 	void UpdateSpawning();
 	void SpawnBatch(const FTFDSpawnPhase& Phase);
 	TSubclassOf<ATFDEnemyBase> ChooseEnemyClass(const FTFDSpawnPhase& Phase);

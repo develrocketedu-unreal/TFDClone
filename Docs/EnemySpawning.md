@@ -12,7 +12,9 @@
 | `Source/TFDClone/Spawning/TFDEnemySpawnDirector.h/.cpp` | 서버 타이머, 수량 제한, 위치 탐색, 생성, 사망/제거 추적 |
 | `Source/TFDClone/Spawning/Tests/` | 시간 경계, 잘못된 설정, 시작/중단과 중복 관리자 자동 테스트 |
 
-## 바로 테스트하기: 블루프린트 노드 불필요
+## 스폰만 단독 테스트하기: 블루프린트 노드 불필요
+
+전투 시작·중단까지 테스트하려면 [BattleFlow.md](BattleFlow.md)를 따른다. 아래 Auto Start 방식은 스폰 단독 확인용이며 GameMode 전투 시작과 함께 사용하지 않는다.
 
 1. C++ 프로젝트를 Editor 타깃으로 빌드한다. 새 UCLASS가 추가되었으므로 에디터가 열려 있다면 종료 후 일반 빌드하고 다시 연다.
 2. 플레이 가능한 바닥과 플레이어가 있는 **지역 테스트 맵**을 준비한다.
@@ -25,36 +27,31 @@
 
 기본 생성 거리는 플레이어로부터 1,200~1,800cm(12~18m)다. 테스트 바닥과 NavMesh가 이 범위를 포함해야 한다. 기존 카메라 시야 밖에 생성될 수 있으므로 PIE의 Eject/Outliner로 확인할 수 있다.
 
-Auto Start는 맵 BeginPlay부터 시간을 센다. 실제 게임에서는 끄고 모든 플레이어 준비 완료 후 GameMode에서 `StartSpawning()`을 호출한다. 플레이어가 없어도 시작한 시간은 흐른다. 전멸/접속 종료에 따른 전투 중단은 GameMode에서 결정한다.
+Auto Start는 맵 BeginPlay부터 시간을 센다. 실제 게임에서는 끄고 서버의 `ATFDCloneGameMode::StartBattle()`을 호출한다. 이 함수가 배치된 Director의 `StartSpawning()`을 호출한다. 전원 준비/전멸/접속 종료를 자동 감지하는 로직은 별도 연결이 필요하다.
 
-## C++에서 생성하고 시작하기
+## C++에서 전투 시작·중단하기
 
-다음은 **지역 전투가 시작되는 시점의 GameMode 멤버 함수 내부**에 넣는 예시다. 현재 공통 GameMode에는 자동으로 연결하지 않았다. 허브에서 실행되는 것을 막기 위해서다.
+맵에 Director를 정확히 하나 배치하고 Auto Start를 끈다. 공통 GameMode에 아래 API를 구현했다. 맵 진입 시 자동 호출하지 않으므로 허브에서는 시작하지 않는다.
 
 ```cpp
-#include "Spawning/TFDEnemySpawnDirector.h"
-#include "Spawning/TFDEnemySpawnProfile.h"
+#include "TFDCloneGameMode.h"
 
-// GameMode 헤더의 멤버:
-// UPROPERTY()
-// TObjectPtr<ATFDEnemySpawnDirector> SpawnDirector;
-
-// GameMode의 지역 전투 시작 함수 내부 (한 번만 호출):
-SpawnDirector = GetWorld()->SpawnActor<ATFDEnemySpawnDirector>();
-if (SpawnDirector)
+// 서버의 준비 완료 판정 시점 (GetWorld()를 사용할 수 있는 클래스 내부):
+if (ATFDCloneGameMode* Mode = GetWorld()->GetAuthGameMode<ATFDCloneGameMode>())
 {
-    // 필요하면 여기서 SpawnProfile을 지정한다. 비우면 C++ 기본 설정 사용.
-    // SpawnDirector->OnSurvivalFinished.AddUObject(this, &ThisClass::HandleSurvivalFinished);
-    if (!SpawnDirector->StartSpawning())
+    if (!Mode->StartBattle())
     {
-        // 로그의 설정 오류 또는 중복 관리자 여부를 확인한다.
+        // LogTFDBattle / LogTFDSpawning에서 실패 이유를 확인한다.
     }
 }
+
+// 서버의 전멸/중도 종료 판정 시점에 별도로 호출:
+// Mode->StopBattle();
 ```
 
-맵에 직접 배치하는 방식과 위의 코드 생성 방식 중 하나를 사용한다. 월드에 실행 중인 관리자가 있으면 두 번째 관리자는 시작을 거부한다.
+GameMode는 중단/생존 완료 후 같은 월드에서 재시작을 허용하지 않는다. 테스트를 반복하려면 PIE를 종료하고 다시 실행한다. `OnBattleStateChanged`는 서버 전용 C++ 알림이며, 생존 완료는 보스 처치나 최종 클리어와 다르다.
 
-`StartSpawning()`은 BeginPlay 이후 서버에서만 성공한다. `StopSpawning()`은 신규 생성만 중단한다. 다시 시작하면 시간은 0으로 돌아가며 이전에 생성한 생존 적은 여전히 상한에 포함된다. 일시정지/이어하기 API는 아니다.
+Director의 저수준 `StartSpawning()`은 BeginPlay 이후 서버에서만 성공한다. `StopSpawning()`은 신규 생성만 중단한다. 스폰 단독 테스트에서는 직접 재시작할 수 있지만, 전투 연결 후에는 GameMode API를 사용한다. 일시정지/이어하기 API는 아니다.
 
 ## C++로 설정 바꾸기
 
@@ -109,6 +106,7 @@ SpawnDirector->StartSpawning();
 | `ATFDEnemyBase::OnEnemyDied(Enemy, Killer)` | 현재 기존 이벤트를 그대로 구독한다. 사망 확정 시 서버에서 호출하는 규약을 유지한다. |
 | `OnEnemySpawned` | 생성과 BeginPlay가 완료된 생존 적을 서버에 알린다. 생성 전 능력치 초기화 이벤트는 아니다. |
 | `OnSurvivalFinished` | 기본 840초 도달 후 스폰을 중단하고 한 번 호출한다. 보스전 담당 GameMode가 구독한다. 수동 Stop에서는 호출하지 않는다. |
+| `OnSpawningStopped` | 실행 중 수동/비정상 중단 시 한 번 호출한다. GameMode 상태를 Stopped로 맞춘다. 생존 완료와 액터 EndPlay는 별도 처리한다. |
 | `IsEligibleSpawnAnchor()` | 플레이어 사망/관전 규약이 달라지면 파생 클래스에서 변경할 수 있다. |
 | `GetElapsedSeconds()` 등 Getter | 복제된 시작 시각/진행 상태/생존 수/구간 번호를 클라이언트 UI가 읽을 수 있다. 클라이언트 시간은 GameState 동기화에 따른 표시용 값이다. |
 
