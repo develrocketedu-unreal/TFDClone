@@ -16,6 +16,8 @@
 #include "TFDUpgradeOptions.h"
 #include "TFDProgressionComponent.generated.h"
 
+class UDataTable;
+
 /*
 강화 선택 상태 변경 이벤트
 - 강화 선택 시작
@@ -75,6 +77,10 @@ protected:
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	
 private:
+	// 공통 보상 데이터 테이블
+	UPROPERTY(EditDefaultsOnly, Category="TFD|Progression")
+	TObjectPtr<UDataTable> CommonRewardTable;
+	
 	/*
 	레벨업 이벤트 수신
 	*/
@@ -100,4 +106,5 @@ private:
 	- 선택지 고유 번호 발급
 	*/
 	bool TryStartNextUpgradeOffer();
+	
 };

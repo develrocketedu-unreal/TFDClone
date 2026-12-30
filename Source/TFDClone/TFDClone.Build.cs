@@ -19,6 +19,7 @@ public class TFDClone : ModuleRules
 			"GameplayStateTreeModule",
 			"UMG",
 			"Slate",
+			"Niagara",
 			// GAS
 			"GameplayAbilities",
 			"GameplayTags",
