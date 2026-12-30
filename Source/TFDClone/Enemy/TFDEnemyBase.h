@@ -100,4 +100,18 @@ protected:
 	
 	UFUNCTION(NetMulticast, Reliable)
 	void MulticastPlayDeath();
+	
+	/*
+	Hit Flash
+	*/
+	void OnHealthChanged(const FOnAttributeChangeData& Data);
+	void ClearHitFlash();
+
+	UPROPERTY(EditDefaultsOnly, Category="TFD|Hitflash")
+	TObjectPtr<UMaterialInterface> HitFlashMaterial;
+
+	UPROPERTY(EditDefaultsOnly, Category="TFD|Hitflash")
+	float HitFlashTime = 0.3f;
+	
+	FTimerHandle HitFlashTimer;
 };

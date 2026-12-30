@@ -65,6 +65,8 @@ void ATFDEnemyBase::BeginPlay()
 	}
 	GetCharacterMovement()->MaxWalkSpeed = CombatSet->GetMoveSpeed();
 	
+	AbilitySystemComponent->GetGameplayAttributeValueChangeDelegate(UTFDCombatSet::GetHealthAttribute()).AddUObject(this, &ATFDEnemyBase::OnHealthChanged);
+	
 	/*
 	DEBUG
 	*/
@@ -217,4 +219,25 @@ void ATFDEnemyBase::MulticastPlayDeath_Implementation()
 	{
 		PlayAnimMontage(DeathMontage);
 	}
+}
+
+void ATFDEnemyBase::OnHealthChanged(const FOnAttributeChangeData& Data)
+{
+	if (Data.NewValue >= Data.OldValue || !HitFlashMaterial || HitFlashTime <= 0.f)
+	{
+		return;
+	}
+	GetMesh()->SetOverlayMaterial(HitFlashMaterial);
+	GetWorldTimerManager().SetTimer(
+		HitFlashTimer,
+		this,
+		&ATFDEnemyBase::ClearHitFlash,
+		HitFlashTime,
+		false
+		);
+}
+
+void ATFDEnemyBase::ClearHitFlash()
+{
+	GetMesh()->SetOverlayMaterial(nullptr);
 }
