@@ -118,6 +118,12 @@ public:
 
 	virtual UAbilitySystemComponent* GetAbilitySystemComponent() const override;
 	
+	/*
+	플레이어 사망 여부 확인
+	*/
+	UFUNCTION(BlueprintPure, Category="TFD|Death")
+	bool IsPlayerDead() const;
+	
 	FVector GetPrimaryShotDirection() const {return PrimaryShotDirection;}
 	bool TracePrimary(FHitResult& Hit, const FVector& Start, const FVector& End) const;
 	
@@ -131,6 +137,28 @@ private:
 	TObjectPtr<UTFDAbilitySystemComponent> AbilitySystemComponent;
 
 	FDelegateHandle MoveSpeedChangedHandle;
+	
+	/*
+	사망 처리
+	*/
+
+	// 체력 소진 이벤트 핸들
+	FDelegateHandle OutOfHealthHandle;
+
+	// 사망 태그 변경 이벤트 핸들
+	FDelegateHandle DeadTagChangedHandle;
+
+	// 체력이 0이 되었을 때 서버에서 실행
+	void HandleOutOfHealth(AActor* Killer, float DamageAmount);
+
+	// 사망 태그 변경 감지
+	void OnDeadTagChanged(const FGameplayTag Tag, int32 NewCount);
+
+	// 사망 상태 적용
+	void EnterDeadState();
+
+	// GAS 관련 이벤트 바인딩 해제
+	void UnbindAbilitySystemEvents();
 	
 	/*
 	자동조준 타이머

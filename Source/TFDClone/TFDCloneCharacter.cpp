@@ -163,6 +163,11 @@ void ATFDCloneCharacter::Look(const FInputActionValue& Value)
 
 void ATFDCloneCharacter::DoMove(float Right, float Forward)
 {
+	if (IsPlayerDead())
+	{
+		return;
+	}
+	
 	if (GetController() != nullptr)
 	{
 		// quarter view: move relative to the fixed camera yaw, not the control rotation
@@ -221,32 +226,67 @@ void ATFDCloneCharacter::OnRep_PlayerState()
 
 void ATFDCloneCharacter::InitAbilitySystem()
 {
-	ATFDPlayerState* TFDPlayerState = GetPlayerState<ATFDPlayerState>();
-	if (!TFDPlayerState)
-	{
-		return;
-	}
+    ATFDPlayerState* TFDPlayerState = GetPlayerState<ATFDPlayerState>();
 
-	UTFDAbilitySystemComponent* ASC = TFDPlayerState->GetTFDAbilitySystemComponent();
-	if (!ASC)
-	{
-		return;
-	}
+    if (!TFDPlayerState)
+    {
+        return;
+    }
 
-	// Owner = PlayerState(데이터 보관), Avatar = 이 캐릭터(실제 몸)
-	ASC->InitAbilityActorInfo(TFDPlayerState, this);
+    UTFDAbilitySystemComponent* ASC = TFDPlayerState->GetTFDAbilitySystemComponent();
 
-	// 이전 몸에 걸려 있던 바인딩 정리 (리스폰·재초기화 대비)
-	if (AbilitySystemComponent && MoveSpeedChangedHandle.IsValid())
-	{
-		AbilitySystemComponent->GetGameplayAttributeValueChangeDelegate(UTFDCombatSet::GetMoveSpeedAttribute()).Remove(MoveSpeedChangedHandle);
-	}
-	AbilitySystemComponent = ASC;
+    if (!ASC)
+    {
+        return;
+    }
 
-	// MoveSpeed 속성 → CharacterMovement 최대 속도
-	MoveSpeedChangedHandle = ASC->GetGameplayAttributeValueChangeDelegate(UTFDCombatSet::GetMoveSpeedAttribute())
-		.AddUObject(this, &ATFDCloneCharacter::OnMoveSpeedChanged);
-	GetCharacterMovement()->MaxWalkSpeed = ASC->GetNumericAttribute(UTFDCombatSet::GetMoveSpeedAttribute());
+	// 기존 이벤트 바인딩 해제
+	UnbindAbilitySystemEvents();
+
+    /*
+    GAS 초기화
+    */
+    ASC->InitAbilityActorInfo(TFDPlayerState, this);
+    AbilitySystemComponent = ASC;
+
+    /*
+    이동속도 변경 이벤트 등록
+    */
+    MoveSpeedChangedHandle =ASC->GetGameplayAttributeValueChangeDelegate(UTFDCombatSet::GetMoveSpeedAttribute())
+        .AddUObject(this, &ATFDCloneCharacter::OnMoveSpeedChanged);
+
+    GetCharacterMovement()->MaxWalkSpeed = ASC->GetNumericAttribute(UTFDCombatSet::GetMoveSpeedAttribute());
+
+    /*
+    서버에서 체력 소진 이벤트 등록
+    */
+    if (HasAuthority())
+    {
+        const UTFDCombatSet* CombatSet = TFDPlayerState->GetCombatSet();
+
+        if (CombatSet)
+        {
+            OutOfHealthHandle =CombatSet->OnOutOfHealth.AddUObject(this, &ATFDCloneCharacter::HandleOutOfHealth);
+        }
+    }
+
+    /*
+    서버 및 클라이언트에서 사망 태그 변경 감지
+    */
+    DeadTagChangedHandle =ASC->RegisterAndCallGameplayTagEvent(
+    	 TFDGameplayTags::State_Dead,
+    		FOnGameplayEffectTagCountChanged::FDelegate::CreateUObject(this,&ATFDCloneCharacter::OnDeadTagChanged),
+            EGameplayTagEventType::NewOrRemoved);
+
+    /*
+    초기화 시 이미 체력이 0인 경우 처리
+    */
+    if (HasAuthority() &&
+        ASC->GetNumericAttribute(UTFDCombatSet::GetHealthAttribute()) <= 0.f &&
+        !IsPlayerDead())
+    {
+        HandleOutOfHealth(nullptr, 0.f);
+    }
 }
 
 void ATFDCloneCharacter::GiveStartupAbilities()
@@ -301,6 +341,11 @@ void ATFDCloneCharacter::TestExp25()
 // 공격 시작
 void ATFDCloneCharacter::StartPrimaryAttack()
 {
+	if (IsPlayerDead())
+	{
+		return;
+	}
+	
 	bPrimaryHeld = true;
 
 	UpdateAimRotationMode();
@@ -311,6 +356,11 @@ void ATFDCloneCharacter::StartPrimaryAttack()
 //마우스 조준 방향 계산
 void ATFDCloneCharacter::UpdatePrimaryAim()
 {
+	if (!bPrimaryHeld)
+	{
+		return;
+	}
+	
 	APlayerController* PC = Cast<APlayerController>(GetController());
 
 	if (!PC || !PC->IsLocalController())
@@ -415,7 +465,7 @@ void ATFDCloneCharacter::StopPrimaryAttack()
 // 스킬 입력 확인
 void ATFDCloneCharacter::HandleSkillPressed(FGameplayTag SlotTag)
 {
-	if (!AbilitySystemComponent)
+	if (!AbilitySystemComponent || IsPlayerDead())
 	{
 		return;
 	}
@@ -580,6 +630,17 @@ void ATFDCloneCharacter::ClientDrawPrimary_Implementation(FVector_NetQuantize St
 
 void ATFDCloneCharacter::UpdateAimRotationMode()
 {
+	/*
+	사망 상태에서는 회전 차단
+	*/
+	if (IsPlayerDead())
+	{
+		bUseControllerRotationYaw = false;
+		GetCharacterMovement()->bOrientRotationToMovement = false;
+		return;
+	}
+
+	
 	const bool bAiming = bPrimaryHeld || AutoAimTarget.IsValid();
 
 	bUseControllerRotationYaw = bAiming;
@@ -617,6 +678,11 @@ bool ATFDCloneCharacter::TracePrimary(FHitResult& Hit, const FVector& Start, con
 
 void ATFDCloneCharacter::ToggleAutoAim()
 {
+	if (IsPlayerDead())
+	{
+		return;
+	}
+	
 	FTimerManager& Timers = GetWorldTimerManager();
 
 	/*
@@ -669,6 +735,8 @@ void ATFDCloneCharacter::StopAutoAim()
 void ATFDCloneCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	GetWorldTimerManager().ClearTimer(AutoAimTimer);
+
+	UnbindAbilitySystemEvents();
 
 	Super::EndPlay(EndPlayReason);
 }
@@ -814,4 +882,106 @@ void ATFDCloneCharacter::RefreshAutoAim()
 	
 	//자동조준 디버그 라인
 	DrawDebugLine(GetWorld(),Start,Start + Offset, FColor::Cyan,false,0.1f,0,1.f);
+}
+
+/*
+플레이어 사망 여부 확인
+*/
+bool ATFDCloneCharacter::IsPlayerDead() const
+{
+	return AbilitySystemComponent && AbilitySystemComponent->HasMatchingGameplayTag(TFDGameplayTags::State_Dead);
+}
+
+/*
+플레이어 체력 소진 처리
+서버에서만 실행
+*/
+void ATFDCloneCharacter::HandleOutOfHealth(AActor* Killer, float DamageAmount)
+{
+	
+	//서버 권한 및 중복 사망 검사
+	if (!HasAuthority() ||
+		!AbilitySystemComponent ||
+		AbilitySystemComponent->GetAvatarActor() != this ||
+		IsPlayerDead())
+	{
+		return;
+	}
+	
+	UE_LOG(LogTFDClone, Warning, TEXT("[PlayerDeath] Player = %s | Killer = %s | Damage = %.1f"), *GetNameSafe(this), *GetNameSafe(Killer), DamageAmount);
+
+	AbilitySystemComponent->AddLooseGameplayTag(TFDGameplayTags::State_Dead,1, EGameplayTagReplicationState::CountToOwner);
+	AbilitySystemComponent->CancelAllAbilities();
+}
+
+/*
+사망 태그 변경 감지
+서버 및 클라이언트에서 실행
+*/
+void ATFDCloneCharacter::OnDeadTagChanged(const FGameplayTag Tag, int32 NewCount)
+{
+	if (NewCount > 0)
+	{
+		EnterDeadState();
+	}
+}
+
+/*
+플레이어 사망 상태 적용
+*/
+void ATFDCloneCharacter::EnterDeadState()
+{
+
+	bPrimaryHeld = false;
+	StopAutoAim();
+	StopJumping();
+	ConsumeMovementInputVector();
+
+	UCharacterMovementComponent* Movement =GetCharacterMovement();
+
+	if (Movement)
+	{
+		Movement->StopMovementImmediately();
+		Movement->DisableMovement();
+	}
+	
+	UE_LOG(LogTFDClone, Warning,TEXT("[DeadState] %s | Authority = %d | Local = %d"), *GetNameSafe(this), HasAuthority(), IsLocallyControlled());
+}
+
+/*
+GAS 관련 이벤트 바인딩 해제
+*/
+void ATFDCloneCharacter::UnbindAbilitySystemEvents()
+{
+	if (!AbilitySystemComponent)
+	{
+		return;
+	}
+
+	// 이동속도 변경 이벤트 해제
+	if (MoveSpeedChangedHandle.IsValid())
+	{
+		AbilitySystemComponent->GetGameplayAttributeValueChangeDelegate(UTFDCombatSet::GetMoveSpeedAttribute()).Remove(MoveSpeedChangedHandle);
+		MoveSpeedChangedHandle.Reset();
+	}
+
+	// 체력 소진 이벤트 해제
+	if (OutOfHealthHandle.IsValid())
+	{
+		const UTFDCombatSet* CombatSet =AbilitySystemComponent->GetSet<UTFDCombatSet>();
+
+		if (CombatSet)
+		{
+			CombatSet->OnOutOfHealth.Remove(OutOfHealthHandle);
+		}
+
+		OutOfHealthHandle.Reset();
+	}
+
+	// 사망 태그 변경 이벤트 해제
+	if (DeadTagChangedHandle.IsValid())
+	{
+		AbilitySystemComponent->UnregisterGameplayTagEvent(DeadTagChangedHandle,TFDGameplayTags::State_Dead,EGameplayTagEventType::NewOrRemoved);
+		DeadTagChangedHandle.Reset();
+	}
 }
