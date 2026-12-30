@@ -7,6 +7,8 @@
 #include "AbilitySystemInterface.h"
 #include "TFDEnemyBase.generated.h"
 
+class UDecalComponent;
+class UMaterialInstanceDynamic;
 class UTFDAbilitySystemComponent;
 class UTFDCombatSet;
 class ATFDEnemyBase;
@@ -114,4 +116,29 @@ protected:
 	float HitFlashTime = 0.3f;
 	
 	FTimerHandle HitFlashTimer;
+	
+	/*
+	Telegraph
+	*/
+	virtual void Tick(float DeltaSeconds) override;
+	void StartTelegraph();
+	void StopTelegraph();
+	
+	float GetAttackHitRadius() const
+	{
+		return AttackRange + 50.f;
+	}
+	
+	UPROPERTY(VisibleAnywhere, Category = "TFD|Telegraph")
+	TObjectPtr<UDecalComponent> TelegraphDecal;
+	
+	UPROPERTY(EditDefaultsOnly, Category = "TFD|Telegraph")
+	TObjectPtr<UMaterialInterface> TelegraphDecalMaterial;
+	
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInstanceDynamic> TelegraphMID;
+	
+	bool bTelegraphActive = false;
+	float TelegraphElapsed = 0.f;
+	
 };
