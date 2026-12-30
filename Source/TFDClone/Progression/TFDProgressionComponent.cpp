@@ -3,6 +3,9 @@
 
 #include "TFDProgressionComponent.h"
 
+#include "Engine/DataTable.h"
+#include "UObject/ConstructorHelpers.h"
+#include "Progression/TFDUpgradeApplication.h"
 #include "Player/TFDPlayerState.h"
 #include "AbilitySystem/TFDAbilitySystemComponent.h"
 #include "AbilitySystem/Attributes/TFDProgressionSet.h"
@@ -237,7 +240,16 @@ bool UTFDProgressionComponent::TryCompleteUpgradeSelection(
 		return false;
 	}
 
-	// TODO: 추후 실제 강화 효과 적용 및 성공 여부 확인
+	// 플레이어의 AbilitySystemComponent 가져오기
+	UTFDAbilitySystemComponent* ASC =
+		PS->GetTFDAbilitySystemComponent();
+
+	// 스킬 강화 적용 및 성공 여부 확인
+	if (!IsValid(ASC) ||
+		!TFDUpgradeApplication::TryUpgradeSkill(*ASC, SelectedUpgradeId))
+	{
+		return false;
+	}
 
 	UE_LOG(LogTFDClone, Display,
 		TEXT("[Progression] 강화 선택 완료 | OfferId: %d | Upgrade: %s"),
