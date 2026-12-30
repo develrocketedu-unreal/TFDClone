@@ -72,6 +72,9 @@ protected:
 	UFUNCTION(BlueprintPure, Category="TFD|Ability")
 	float GetAttackPower() const;
 	
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category="TFD|Damage")
+	bool ApplyHitDamage(const FHitResult& Hit, float Multiplier);
+	
 	UPROPERTY(EditDefaultsOnly, Category="TFD|Input", meta=(Categories="Input.Ability"))
 	FGameplayTag InputTag;
 
@@ -90,4 +93,7 @@ protected:
 private:
 	UPROPERTY(Transient)
 	mutable FGameplayTagContainer TempCooldownTags;
+	
+	//공통 데미지 처리 
+	bool ApplyDamageInternal(AActor* Target, float Multiplier, const FHitResult* Hit);
 };
