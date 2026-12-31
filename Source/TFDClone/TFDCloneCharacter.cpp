@@ -356,7 +356,7 @@ void ATFDCloneCharacter::StartPrimaryAttack()
 //마우스 조준 방향 계산
 void ATFDCloneCharacter::UpdatePrimaryAim()
 {
-	if (!bPrimaryHeld)
+	if (!bPrimaryHeld || AutoAimTarget.IsValid())
 	{
 		return;
 	}
@@ -366,24 +366,6 @@ void ATFDCloneCharacter::UpdatePrimaryAim()
 	if (!PC || !PC->IsLocalController())
 	{
 		return;
-	}
-	
-	/*
-	자동조준 대상이 있으면 해당 방향으로 사격
-	*/
-	ATFDEnemyBase* Target = AutoAimTarget.Get();
-
-	if (Target && Target->GetActorEnableCollision())
-	{
-		const FVector Direction = (Target->GetActorLocation() - GetActorLocation()).GetSafeNormal2D();
-
-		if (!Direction.IsNearlyZero())
-		{
-			PC->SetControlRotation(Direction.Rotation());
-			RequestPrimaryShot(Direction);
-
-			return;
-		}
 	}
 
 	/*
@@ -491,13 +473,14 @@ void ATFDCloneCharacter::HandleSkillPressed(FGameplayTag SlotTag)
 */
 void ATFDCloneCharacter::RequestPrimaryShot(const FVector& AimDirection)
 {
-    /*
-    1. 입력 및 로컬 플레이어 확인
-    */
-    if (!bPrimaryHeld ||
-        !IsLocallyControlled() ||
-        !AbilitySystemComponent ||
-        !GetWorld())
+	/*
+	1. 수동 공격 및 자동공격 여부 확인
+	*/
+	if ((!bPrimaryHeld && !AutoAimTarget.IsValid()) ||
+		!IsLocallyControlled() ||
+		!AbilitySystemComponent ||
+		!GetWorld() ||
+		IsPlayerDead())
     {
         return;
     }
@@ -694,16 +677,6 @@ void ATFDCloneCharacter::ToggleAutoAim()
 		return;
 	}
 
-	/*
-	반복 타이머 설정
-	*/
-	FTimerManagerTimerParameters Settings;
-
-	Settings.bLoop = true;
-	Settings.bMaxOncePerFrame = true;
-
-	Timers.SetTimer(AutoAimTimer,this,&ATFDCloneCharacter::RefreshAutoAim,0.1f, Settings);
-
 	UE_LOG(LogTFDClone, Log, TEXT("[AutoAim] ON"));
 
 	/*
@@ -839,7 +812,7 @@ void ATFDCloneCharacter::RefreshAutoAim()
 	//로컬 플레이어 확인
 	APlayerController* PC = Cast<APlayerController>(GetController());
 
-	if (!PC || !PC->IsLocalController())
+	if (!PC || !PC->IsLocalController() || IsPlayerDead())
 	{
 		bPrimaryHeld = false;
 		StopAutoAim();
@@ -848,40 +821,59 @@ void ATFDCloneCharacter::RefreshAutoAim()
 	
 	// 가장 가까운 적 검색
 	ATFDEnemyBase* Target = FindNearestEnemy();
-
-
+	
 	// 타겟이 변경된 경우 로그 출력
 	if (AutoAimTarget.Get() != Target)
 	{
 		UE_LOG(LogTFDClone, Log, TEXT("[AutoAim] Target = %s"), *GetNameSafe(Target));
 	}
-
-
+	
 	//타겟 저장 및 회전 방식 갱신
 	AutoAimTarget = Target;
 
 	UpdateAimRotationMode();
+	
+	float NextDelay = 0.1f;
+	
+	//유효한 대상이 있으면 자동공격
+	if (IsValid(Target) && Target->GetActorEnableCollision())
+	{
+		const FVector Start = GetActorLocation();
+		const FVector Direction = (Target->GetActorLocation() - Start).GetSafeNormal2D();
 
-	if (!Target)
+		if (!Direction.IsNearlyZero())
+		{
+			//적 방향으로 캐릭터 회전
+			
+			PC->SetControlRotation(Direction.Rotation());
+
+			
+			//기본공격 요청
+			RequestPrimaryShot(Direction);
+
+			
+			//자동조준 디버그 라인
+			DrawDebugLine(GetWorld(), Start, Target->GetActorLocation(), FColor::Cyan, false, 0.1f, 0,1.f);
+
+			
+			//다음 공격 가능 시간 계산
+			const double RemainingTime = NextPrimaryFireTime = GetWorld()->GetTimeSeconds();
+
+			if (RemainingTime > 0.0)
+			{
+				NextDelay = static_cast<float>(FMath::Min(0.1, RemainingTime));
+			}
+		}
+	}
+
+	
+	//다음 자동조준 및 공격 예약
+	if (IsPlayerDead())
 	{
 		return;
 	}
 
-
-	//적 방향 계산
-
-	const FVector Start = GetActorLocation();
-	FVector Offset = Target->GetActorLocation() - Start;
-	Offset.Z = 0.0;
-	
-	//캐릭터 회전
-	if (!bPrimaryHeld)
-	{
-		PC->SetControlRotation(Offset.Rotation());
-	}
-	
-	//자동조준 디버그 라인
-	DrawDebugLine(GetWorld(),Start,Start + Offset, FColor::Cyan,false,0.1f,0,1.f);
+	GetWorldTimerManager().SetTimer(AutoAimTimer, this, &ATFDCloneCharacter::RefreshAutoAim, NextDelay, false);
 }
 
 /*
