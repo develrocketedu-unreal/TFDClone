@@ -12,6 +12,7 @@ public class TFDClone : ModuleRules
 			"Core",
 			"CoreUObject",
 			"Engine",
+			"NetCore",
 			"InputCore",
 			"EnhancedInput",
 			"AIModule",
@@ -27,7 +28,7 @@ public class TFDClone : ModuleRules
 			"GameplayTasks"
 		});
 
-		PrivateDependencyModuleNames.AddRange(new string[] { });
+		PrivateDependencyModuleNames.Add("DeveloperSettings");
 
 		PublicIncludePaths.AddRange(new string[] {
 			"TFDClone",
