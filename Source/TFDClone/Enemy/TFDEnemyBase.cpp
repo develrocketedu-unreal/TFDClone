@@ -264,6 +264,25 @@ void ATFDEnemyBase::MulticastPlayDeath_Implementation()
 	{
 		PlayAnimMontage(DeathMontage);
 	}
+
+	/*
+	사망 애니메이션이 끝나면 디졸브 시작
+	*/
+	const float Delay = DeathMontage ? DeathMontage->GetPlayLength() : 0.f;
+	if (Delay > 0.f)
+	{
+		GetWorldTimerManager().SetTimer(
+			DissolveTimer,
+			this,
+			&ATFDEnemyBase::StartDissolve,
+			Delay,
+			false
+			);
+	}
+	else
+	{
+		StartDissolve();
+	}
 }
 
 void ATFDEnemyBase::OnHealthChanged(const FOnAttributeChangeData& Data)
