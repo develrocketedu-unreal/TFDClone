@@ -857,7 +857,7 @@ void ATFDCloneCharacter::RefreshAutoAim()
 
 			
 			//다음 공격 가능 시간 계산
-			const double RemainingTime = NextPrimaryFireTime = GetWorld()->GetTimeSeconds();
+			const double RemainingTime = NextPrimaryFireTime - GetWorld()->GetTimeSeconds();
 
 			if (RemainingTime > 0.0)
 			{
