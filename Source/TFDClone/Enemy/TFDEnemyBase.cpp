@@ -311,6 +311,24 @@ void ATFDEnemyBase::StopTelegraph()
 	TelegraphRing->DeactivateImmediate();
 }
 
+void ATFDEnemyBase::StartDissolve()
+{
+	if (!DissolveMaterial)
+	{
+		return;
+	}
+	
+	ClearHitFlash();
+	
+	DissolveMID = UMaterialInstanceDynamic::Create(DissolveMaterial, this);
+	for (int32 i = 0; i < GetMesh()->GetNumMaterials(); ++i)
+	{
+		GetMesh()->SetMaterial(i, DissolveMID);
+	}
+	DissolveElapsed = 0.f;
+	bDissolving = true;
+}
+
 void ATFDEnemyBase::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);

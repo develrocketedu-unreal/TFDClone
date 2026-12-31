@@ -156,4 +156,22 @@ protected:
 	bool bTelegraphActive = false;
 	float TelegraphElapsed = 0.f;
 	
+	/*
+	Dissolve
+	*/
+	void StartDissolve();
+	
+	UPROPERTY(EditDefaultsOnly, Category="TFD|Death")
+	TObjectPtr<UMaterialInterface> DissolveMaterial;
+
+	UPROPERTY(EditDefaultsOnly, Category="TFD|Death")
+	float DissolveTime = 0.8f;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInstanceDynamic> DissolveMID;
+
+	FTimerHandle DissolveTimer;
+	bool bDissolving = false;
+	float DissolveElapsed = 0.f;
+	
 };
