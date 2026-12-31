@@ -352,9 +352,6 @@ void ATFDEnemyBase::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 
-	/*
-	디졸브: DissolveTime 동안 0에서 1로
-	*/
 	if (bDissolving)
 	{
 		DissolveElapsed += DeltaSeconds;

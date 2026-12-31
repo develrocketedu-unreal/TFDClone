@@ -149,7 +149,6 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "TFD|Telegraph")
 	TObjectPtr<UNiagaraSystem> TelegraphRingSystem;
 	
-	// 반지름 1cm당 이펙트의 _Size 값 (_Size 2.9 = 반지름 230)
 	UPROPERTY(EditDefaultsOnly, Category = "TFD|Telegraph")
 	float TelegraphRingSizePerCm = 2.9f / 230.f;
 	
