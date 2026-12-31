@@ -28,7 +28,10 @@ public class TFDClone : ModuleRules
 			"GameplayTasks"
 		});
 
-		PrivateDependencyModuleNames.Add("DeveloperSettings");
+		PrivateDependencyModuleNames.AddRange(new string[] {
+			"DeveloperSettings",
+			"NavigationSystem"
+		});
 
 		PublicIncludePaths.AddRange(new string[] {
 			"TFDClone",
