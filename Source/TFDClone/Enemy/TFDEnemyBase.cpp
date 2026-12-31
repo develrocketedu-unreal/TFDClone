@@ -264,6 +264,25 @@ void ATFDEnemyBase::MulticastPlayDeath_Implementation()
 	{
 		PlayAnimMontage(DeathMontage);
 	}
+
+	/*
+	사망 애니메이션이 끝나면 디졸브 시작
+	*/
+	const float Delay = DeathMontage ? DeathMontage->GetPlayLength() : 0.f;
+	if (Delay > 0.f)
+	{
+		GetWorldTimerManager().SetTimer(
+			DissolveTimer,
+			this,
+			&ATFDEnemyBase::StartDissolve,
+			Delay,
+			false
+			);
+	}
+	else
+	{
+		StartDissolve();
+	}
 }
 
 void ATFDEnemyBase::OnHealthChanged(const FOnAttributeChangeData& Data)
@@ -311,9 +330,34 @@ void ATFDEnemyBase::StopTelegraph()
 	TelegraphRing->DeactivateImmediate();
 }
 
+void ATFDEnemyBase::StartDissolve()
+{
+	if (!DissolveMaterial)
+	{
+		return;
+	}
+	
+	ClearHitFlash();
+	
+	DissolveMID = UMaterialInstanceDynamic::Create(DissolveMaterial, this);
+	for (int32 i = 0; i < GetMesh()->GetNumMaterials(); ++i)
+	{
+		GetMesh()->SetMaterial(i, DissolveMID);
+	}
+	DissolveElapsed = 0.f;
+	bDissolving = true;
+}
+
 void ATFDEnemyBase::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+
+	if (bDissolving)
+	{
+		DissolveElapsed += DeltaSeconds;
+		const float Amount = FMath::Clamp(DissolveElapsed / FMath::Max(DissolveTime, 0.01f), 0.f, 1.f);
+		DissolveMID->SetScalarParameterValue(TEXT("DissolveAmount"), Amount);
+	}
 
 	if (!bTelegraphActive)
 	{
