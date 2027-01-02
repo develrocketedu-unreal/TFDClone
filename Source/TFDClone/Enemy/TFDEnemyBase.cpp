@@ -260,28 +260,31 @@ void ATFDEnemyBase::MulticastPlayDeath_Implementation()
 	GetCharacterMovement()->DisableMovement();
 	SetActorEnableCollision(false);
 	
-	if (DeathMontage)
+	if (GetNetMode() != NM_DedicatedServer)
 	{
-		PlayAnimMontage(DeathMontage);
-	}
+		if (DeathMontage)
+		{
+			PlayAnimMontage(DeathMontage);
+		}
 
-	/*
-	사망 애니메이션이 끝나면 디졸브 시작
-	*/
-	const float Delay = DeathMontage ? DeathMontage->GetPlayLength() : 0.f;
-	if (Delay > 0.f)
-	{
-		GetWorldTimerManager().SetTimer(
-			DissolveTimer,
-			this,
-			&ATFDEnemyBase::StartDissolve,
-			Delay,
-			false
-			);
-	}
-	else
-	{
-		StartDissolve();
+		/*
+		사망 애니메이션이 끝나면 디졸브 시작
+		*/
+		const float Delay = DeathMontage ? DeathMontage->GetPlayLength() : 0.f;
+		if (Delay > 0.f)
+		{
+			GetWorldTimerManager().SetTimer(
+				DissolveTimer,
+				this,
+				&ATFDEnemyBase::StartDissolve,
+				Delay,
+				false
+				);
+		}
+		else
+		{
+			StartDissolve();
+		}
 	}
 }
 
@@ -357,6 +360,10 @@ void ATFDEnemyBase::Tick(float DeltaSeconds)
 		DissolveElapsed += DeltaSeconds;
 		const float Amount = FMath::Clamp(DissolveElapsed / FMath::Max(DissolveTime, 0.01f), 0.f, 1.f);
 		DissolveMID->SetScalarParameterValue(TEXT("DissolveAmount"), Amount);
+		if (Amount >= 1.f)
+		{
+			bDissolving = false;
+		}
 	}
 
 	if (!bTelegraphActive)
