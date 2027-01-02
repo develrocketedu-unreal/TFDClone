@@ -245,6 +245,11 @@ void ATFDEnemyBase::ApplyAttackDamage()
 
 void ATFDEnemyBase::MulticastPlayAttack_Implementation()
 {
+	if (GetNetMode() == NM_DedicatedServer)
+	{
+		return;
+	}
+
 	if (AttackMontage)
 	{
 		PlayAnimMontage(AttackMontage);
@@ -290,6 +295,11 @@ void ATFDEnemyBase::MulticastPlayDeath_Implementation()
 
 void ATFDEnemyBase::OnHealthChanged(const FOnAttributeChangeData& Data)
 {
+	if (GetNetMode() == NM_DedicatedServer)
+	{
+		return;
+	}
+
 	if (Data.NewValue >= Data.OldValue || !HitFlashMaterial || HitFlashTime <= 0.f)
 	{
 		return;
